@@ -2613,6 +2613,18 @@ async function renderSavedGpsRoutes() {
     console.warn('保存ルートの読み込みスキップ:', e);
   }
 }
+    async function deleteSavedRoute(id) {
+  if (!adminPassword) return alert('管理者モードでのみ削除できます');
+  if (!confirm('この探索ルートを削除しますか？')) return;
+  try {
+    const { error } = await supabaseClient.rpc('admin_delete_map_area', { admin_pass: adminPassword, target_id: id });
+    if (error) throw error;
+    await renderSavedGpsRoutes();
+    alert('探索ルートを削除しました');
+  } catch (err) {
+    alert('削除に失敗しました: ' + (err.message || ''));
+  }
+}
 
 function applyRouteFilterAndDraw() {
   savedRoutesLayer.clearLayers();
@@ -2630,31 +2642,48 @@ function applyRouteFilterAndDraw() {
 
 filtered.forEach((item, idx) => {
     const lineColor = item.color || '#ef6c00';
+    const adminRouteDelBtn = adminPassword
+      ? `<div class="admin-popup-actions"><button type="button" class="btn-del-sm" onclick="deleteSavedRoute(${item.id})">🗑️ このルートを削除</button></div>`
+      : '';
 
     L.polyline(item.coordinates, { color: '#ffffff', weight: 8, opacity: 0.85 }).addTo(savedRoutesLayer);
     const routeLine = L.polyline(item.coordinates, { color: lineColor, weight: 5, opacity: 0.95 }).addTo(savedRoutesLayer);
     routeLine.bindPopup(
       `<strong>${escapeHtml(item.title || '探索ルート')}</strong><br>` +
       `<div style="font-size:0.8rem;white-space:pre-wrap;margin-top:4px;">${escapeHtml(item.description || '')}</div>` +
-      `<button type="button" onclick="openRouteElevationByIndex(${idx})" style="margin-top:8px; width:100%; background:#2e7d32; color:#fff; border:none; border-radius:8px; padding:6px 10px; font-size:0.78rem; font-weight:700; cursor:pointer;">📈 高低差（標高）グラフを見る</button>`
+      `<button type="button" onclick="openRouteElevationByIndex(${idx})" style="margin-top:8px; width:100%; background:#e8f5e9; color:#2e7d32; border:none; border-radius:8px; padding:6px 10px; font-size:0.78rem; font-weight:700; cursor:pointer;">📈 高低差（標高）グラフを見る</button>` +
+      adminRouteDelBtn
     );
 
     if (listContainer) {
       const card = document.createElement('div');
       card.className = 'route-list-card';
       card.style.borderLeftColor = lineColor;
+      const listDelBtnHtml = adminPassword
+        ? `<button type="button" class="route-del-btn" style="background:#ffebee; color:#c62828; border:1px solid #ef9a9a; border-radius:14px; padding:4px 10px; font-size:0.74rem; font-weight:700; cursor:pointer;">🗑️ 削除</button>`
+        : '';
       card.innerHTML = `
         <div class="route-card-title">${escapeHtml(item.title || '探索ルート')}</div>
         <div class="route-card-desc">${escapeHtml(item.description || '')}</div>
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; gap:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; gap:6px; flex-wrap:wrap;">
           <span style="font-size:0.74rem; color:#ef6c00; font-weight:700;">📍 タップで地図へ移動</span>
-          <button type="button" class="elev-open-btn" style="background:#e8f5e9; color:#2e7d32; border:1px solid #a5d6a7; border-radius:14px; padding:4px 10px; font-size:0.74rem; font-weight:700; cursor:pointer;">📈 高低差グラフ</button>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="elev-open-btn" style="background:#e8f5e9; color:#2e7d32; border:1px solid #a5d6a7; border-radius:14px; padding:4px 10px; font-size:0.74rem; font-weight:700; cursor:pointer;">📈 高低差グラフ</button>
+            ${listDelBtnHtml}
+          </div>
         </div>
       `;
       card.querySelector('.elev-open-btn').onclick = (e) => {
         e.stopPropagation();
         openRouteElevationChart(item);
       };
+      const delBtn = card.querySelector('.route-del-btn');
+      if (delBtn) {
+        delBtn.onclick = (e) => {
+          e.stopPropagation();
+          deleteSavedRoute(item.id);
+        };
+      }
       card.onclick = () => {
         closeRouteListModal();
         if (!isSavedRoutesVisible) {
