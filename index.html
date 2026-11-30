@@ -35,6 +35,16 @@
     header h1 { font-size: 1.02rem; font-weight: bold; }
     header span { font-size: 0.7rem; opacity: 0.9; display: block; }
     .header-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+      .header-actions button, .header-actions a { white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 480px) {
+  header { padding: 8px 10px; gap: 4px; }
+  .header-actions { gap: 4px; }
+  .header-actions button, .header-actions a,
+  .sync-badge, .area-select-btn, .admin-toggle-btn, .weather-header-btn {
+    font-size: 0.68rem !important;
+    padding: 4px 7px !important;
+  }
+}
     .sync-badge { background: rgba(255,255,255,0.2); padding: 4px 8px; border-radius: 12px; font-size: 0.72rem; white-space: nowrap; cursor: pointer; }
     .area-select-btn, .admin-toggle-btn, .weather-header-btn { background: rgba(0,0,0,0.25); color: #fff; border: 1px solid rgba(255,255,255,0.4); padding: 4px 9px; border-radius: 12px; font-size: 0.72rem; cursor: pointer; white-space: nowrap; transition: 0.15s; }
     .weather-header-btn { background: rgba(2, 119, 189, 0.75); border-color: rgba(255,255,255,0.65); font-weight: bold; }
