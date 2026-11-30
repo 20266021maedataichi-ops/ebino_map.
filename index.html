@@ -808,6 +808,9 @@
   <button class="filter-btn" onclick="filterSpots('local', this)">🏪 ローカル・穴場</button>
   <button class="filter-btn" onclick="filterSpots('fishing', this)">🎣 釣り場</button>
   <button class="filter-btn tankyu-btn" onclick="filterSpots('tankyu', this)">📊 地域探索レイヤー</button>
+    <button class="filter-btn" onclick="filterSpots('gourmet', this)">🍜 グルメ・カフェ</button>
+  <button class="filter-btn" onclick="filterSpots('rest', this)">🪑 休憩所</button>
+  <button class="filter-btn" onclick="filterSpots('nature', this)">🌿 自然・生き物観察</button>
     <button class="draw-poly-btn" id="drawPolyBtn" onclick="togglePolyDrawMode()">📐 エリア範囲を描く</button>
   <div class="layer-controls-group">
     <button class="map-layer-btn" id="mapLayerBtn" onclick="toggleBaseMap()">🛰️ 航空写真に切替</button>
@@ -889,6 +892,9 @@
         <option value="danger">⚠️ 危険エリア（浸水・通学路注意区間）</option>
         <option value="local">🏪 ローカル・散策エリア</option>
         <option value="fishing">🎣 釣り場・河川ポイント範囲</option>
+          <option value="gourmet">🍜 グルメ・カフェ</option>
+        <option value="rest">🪑 休憩所</option>
+        <option value="nature">🌿 自然・生き物観察</option>
       </select>
     </div>
     <div class="form-group">
@@ -977,6 +983,9 @@
         <option value="local">🏪 ローカル店・穴場</option>
         <option value="fishing">🎣 釣り場・アウトドア</option>
         <option value="tankyu">📊 地域探索レイヤー（調査・農業・歴史など）</option>
+          <option value="gourmet">🍜 グルメ・カフェ</option>
+        <option value="rest">🪑 休憩所</option>
+        <option value="nature">🌿 自然・生き物観察</option>
       </select>
     </div>
     <div class="form-group">
@@ -1015,6 +1024,9 @@
         <option value="local">🏪 ローカル店・穴場</option>
         <option value="fishing">🎣 釣り場・アウトドア</option>
         <option value="tankyu">📊 地域探索レイヤー（調査・農業・歴史など）</option>
+          <option value="gourmet">🍜 グルメ・カフェ</option>
+        <option value="rest">🪑 休憩所</option>
+        <option value="nature">🌿 自然・生き物観察</option>
       </select>
     </div>
     <div class="form-group">
@@ -1553,12 +1565,15 @@
   let navLayer = L.layerGroup().addTo(map);
   let supabaseClient = null, adminPassword = '';
 
-  const catMeta = {
-    danger: { label: '⚠️ 危険箇所', color: '#d32f2f' },
-    local: { label: '🏪 ローカル・穴場', color: '#2e7d32' },
-    fishing: { label: '🎣 釣り場', color: '#0288d1' },
-    tankyu: { label: '📊 地域探索レイヤー', color: '#1565c0' }
-  };
+ const catMeta = {
+  danger: { label: '⚠️ 危険箇所', color: '#d32f2f' },
+  local: { label: '🏪 ローカル・穴場', color: '#2e7d32' },
+  fishing: { label: '🎣 釣り場', color: '#0288d1' },
+  tankyu: { label: '📊 地域探索レイヤー', color: '#1565c0' },
+  gourmet: { label: '🍜 グルメ・カフェ', color: '#ef6c00' },
+  rest: { label: '🪑 休憩所', color: '#6d4c41' },
+  nature: { label: '🌿 自然・生き物観察', color: '#00897b' }
+};
 
   const reactionTypes = [
     { key: 'like', emoji: '👍', title: 'いいね！' },
