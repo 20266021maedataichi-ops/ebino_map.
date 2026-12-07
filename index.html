@@ -1013,6 +1013,13 @@
       <label>写真を選択（任意）</label>
       <input type="file" id="spotPhoto" accept="image/*" />
     </div>
+      <div class="form-group">
+      <label>👁️ 公開範囲</label>
+      <select id="spotVisibility">
+        <option value="public">🌐 全員に公開（すべてのユーザーに表示）</option>
+        <option value="friends">🔒 フレンド限定（自分と承認済みフレンドのみ）</option>
+      </select>
+    </div>
     <div class="modal-actions">
       <button class="btn-cancel" onclick="closeModal()">キャンセル</button>
       <button class="btn-submit" id="submitBtn" onclick="addSpot()">みんなに共有する</button>
@@ -1674,10 +1681,13 @@
       : '<div style="color:#888; font-size:0.72rem;">まだ現地追記はありません。</div>';
 
     const adminControls = adminPassword ? `<div class="admin-popup-actions"><button class="btn-edit-sm" onclick="openEditModal(${spot.id})">✏️ ピン編集</button><button class="btn-del-sm" onclick="deleteSpot(${spot.id})">🗑️ ピン削除</button></div>` : '';
+      const visibilityBadge = spot.visibility === 'friends'
+    ? `<span class="badge" style="background:#ef6c00; margin-left:4px;">🔒 フレンド限定</span>`
+    : '';
 
     return `
       <div style="min-width:240px; max-width:275px;">
-        <span class="badge" style="background:${meta.color};">${meta.label}</span>
+        <span class="badge" style="background:${meta.color};">${meta.label}</span>${visibilityBadge}
         <h4 style="margin:4px 0; font-size:0.95rem;">${escapeHtml(spot.title)}</h4>
         <p style="font-size:0.82rem; color:#444; line-height:1.4;">${escapeHtml(spot.desc)}</p>
         ${imgHtml}
@@ -1898,6 +1908,7 @@
     markerMap = {};
 sharedSpots.forEach(spot => {
     const isMyOrFriend = spot.author_id && (spot.author_id === getMyFriendId() || getFriendMap()[spot.author_id]);
+    if (spot.visibility === 'friends' && !isMyOrFriend) return;
     if (filter === 'friend') {
       if (!isMyOrFriend) return;
     } else if (filter !== 'all' && spot.category !== filter) {
@@ -1992,6 +2003,7 @@ sharedSpots.forEach(spot => {
       category, title, desc, lat, lng, img: imgData,
       author_id: getMyFriendId(),
       author_name: localStorage.getItem('ebino_my_name') || '',
+          visibility: document.getElementById('spotVisibility')?.value || 'public',
       reactions: { like: 0, check: 0, idea: 0, heart: 0 }, comments: []
     }]);
       if (error) throw error;
