@@ -1071,46 +1071,39 @@
     </div>
   </div>
 </div>
-    <div class="modal-overlay" id="friendModal">
+   <div class="modal-overlay" id="friendModal">
   <div class="modal">
-    <h2 style="color:#2e7d32;">🤝 フレンド登録・マイID</h2>
+    <h2 style="color:#2e7d32;">🤝 フレンド・フォロー申請</h2>
     <div style="background:#f1f8e9; border:1px solid #c5e1a5; border-radius:8px; padding:10px; margin-bottom:12px;">
-      <div style="font-size:0.78rem; color:#555; margin-bottom:4px;">あなたのフレンドID（友達に教えよう）</div>
-      <div style="display:flex; gap:6px; align-items:center;">
-        <input type="text" id="myFriendIdDisplay" readonly style="font-weight:bold; font-size:1rem; background:#fff; color:#1b5e20; letter-spacing:1px;" />
-        <button type="button" class="btn-submit" style="padding:8px 12px; white-space:nowrap;" onclick="copyMyFriendId()">コピー</button>
+      <div style="font-size:0.78rem; color:#555;">あなたの表示名（相手への申請・投稿に表示）</div>
+      <div style="display:flex; gap:6px; margin-top:4px;">
+        <input type="text" id="myNicknameInput" placeholder="例：えびの太郎" />
+        <button type="button" class="btn-submit" style="background:#1565c0; padding:8px 12px; white-space:nowrap;" onclick="saveMyProfile()">保存</button>
       </div>
-      <div style="margin-top:8px;">
-        <label style="font-size:0.78rem;">あなたのニックネーム（投稿に表示・任意）</label>
-        <div style="display:flex; gap:6px; margin-top:3px;">
-          <input type="text" id="myNicknameInput" placeholder="例：えびの太郎" />
-          <button type="button" class="btn-submit" style="background:#1565c0; padding:8px 12px; white-space:nowrap;" onclick="saveMyProfile()">保存</button>
-        </div>
+      <div style="font-size:0.72rem; color:#666; margin-top:6px;">
+        💡 地図上のピンの「➕ フォロー申請」を押すと相手に申請が届きます（ID: <span id="myFriendIdDisplay"></span>）
       </div>
     </div>
 
     <div class="form-group">
-      <label>フレンドのIDを追加する</label>
-      <div style="display:flex; gap:6px; margin-bottom:6px;">
-        <input type="text" id="addFriendIdInput" placeholder="例：EBINO-1234" style="text-transform:uppercase;" />
-        <input type="text" id="addFriendLabelInput" placeholder="メモ名（例：佐藤さん）" />
-      </div>
-      <button type="button" class="btn-submit" style="width:100%;" onclick="addFriend()">＋ フレンドに追加</button>
+      <label style="color:#d84315;">📩 届いたフォロー申請（<span id="incomingReqCount">0</span>件）</label>
+      <div id="incomingReqContainer" style="max-height:140px; overflow-y:auto; border:1px solid #ffccbc; border-radius:8px; padding:6px; background:#fff8f6;"></div>
     </div>
 
     <div class="form-group">
-      <label>登録済みフレンド一覧（<span id="friendCount">0</span>人）</label>
-      <div id="friendListContainer" style="max-height:160px; overflow-y:auto; border:1px solid #ddd; border-radius:8px; padding:6px; background:#fafafa;"></div>
+      <label>🤝 フレンド一覧（<span id="friendCount">0</span>人）</label>
+      <div id="friendListContainer" style="max-height:150px; overflow-y:auto; border:1px solid #ddd; border-radius:8px; padding:6px; background:#fafafa;"></div>
     </div>
 
-    <div class="modal-actions">
+<div class="modal-actions">
       <button type="button" class="btn-cancel" onclick="closeFriendModal()">閉じる</button>
     </div>
   </div>
 </div>
 
+
 <script>
-  const SUPABASE_URL = "https://cmmskpvovjhurmlzxixp.supabase.co";
+  const SUPABASE_URL = "https://cmmskpvovjhurmlzxixp.supaba.co";
   const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNtbXNrcHZvdmpodXJtbHp4aXhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU1MDg4ODAsImV4cCI6MjExMTA4NDg4MH0.-GkuvSH2I3y6uQVBtn_-a61woHpcibWMcRyrom133Hw";
 
   const presetLocations = [
@@ -1680,8 +1673,9 @@
             </div>
           </div>
         </div>
-        <button class="btn-nav-sm" onclick="startNavigationById(${spot.id})">🧭 ここへナビ</button>
-        ${adminControls}
+     <button class="btn-nav-sm" onclick="startNavigationById(${spot.id})">🧭 ここへナビ</button>
+    ${buildFollowButtonHtml(spot)}
+    ${adminControls}
       </div>`;
   }
 
@@ -1868,9 +1862,10 @@
     const { data, error } = await supabaseClient.from('spots').select('*').order('created_at', { ascending: false });
     if (error) {
       document.getElementById('syncStatus').textContent = '⚠️ ' + (error.message || '接続エラー');
-    } else {
+   } else {
       sharedSpots = data || [];
       document.getElementById('syncStatus').textContent = `🟢 リアルタイム共有中 (${sharedSpots.length}件)`;
+      await loadFriendRequests();
       renderMarkers(currentFilter);
       if (openedSpotId && markerMap[openedSpotId]) markerMap[openedSpotId].openPopup();
       if (document.getElementById('locationModal').style.display === 'flex') filterRegisteredPins();
@@ -1993,7 +1988,10 @@ sharedSpots.forEach(spot => {
     renderMarkers(cat);
       renderMapAreas(cat);
   }
-    // ===== フレンドID管理（ローカル保存・ログイン不要） =====
+// ===== フレンド申請・承認管理（Instagram風ワンタップ・ログイン不要） =====
+let incomingFriendRequests = [];
+let outgoingFriendRequests = [];
+
 function getMyFriendId() {
   let id = localStorage.getItem('ebino_my_friend_id');
   if (!id) {
@@ -2014,8 +2012,125 @@ function saveFriendMap(mapObj) {
   localStorage.setItem('ebino_friends_v1', JSON.stringify(mapObj));
 }
 
+async function loadFriendRequests() {
+  if (!supabaseClient) return;
+  const myId = getMyFriendId();
+  try {
+    const { data, error } = await supabaseClient
+      .from('friend_requests')
+      .select('*')
+      .or(`from_id.eq.${myId},to_id.eq.${myId}`)
+      .order('created_at', { ascending: false });
+    if (error || !data) return;
+
+    const friends = getFriendMap();
+    let updated = false;
+    data.forEach(req => {
+      if (req.status === 'accepted') {
+        const partnerId = req.from_id === myId ? req.to_id : req.from_id;
+        const partnerName = req.from_id === myId ? (friends[partnerId]?.label || 'フレンド') : (req.from_name || 'フレンド');
+        if (!friends[partnerId]) {
+          friends[partnerId] = { label: partnerName, addedAt: req.created_at };
+          updated = true;
+        }
+      }
+    });
+    if (updated) saveFriendMap(friends);
+
+    incomingFriendRequests = data.filter(r => r.to_id === myId && r.status === 'pending');
+    outgoingFriendRequests = data.filter(r => r.from_id === myId && r.status === 'pending');
+    updateFriendBadgeUI();
+  } catch (e) {}
+}
+
+function updateFriendBadgeUI() {
+  const btn = document.getElementById('friendModalBtn');
+  if (!btn) return;
+  const count = incomingFriendRequests.length;
+  btn.innerHTML = count > 0
+    ? `🤝 フレンド管理 <span style="background:#e53935; color:#fff; border-radius:999px; padding:1px 6px; font-size:0.7rem; margin-left:2px;">${count}</span>`
+    : '🤝 フレンド管理';
+}
+
+function buildFollowButtonHtml(spot) {
+  const myId = getMyFriendId();
+  const targetId = spot.author_id;
+  const authorLabel = escapeHtml(spot.author_name || '地域の投稿者');
+  if (!targetId) return '';
+  if (targetId === myId) {
+    return `<div style="margin-top:6px; font-size:0.75rem; color:#2e7d32; font-weight:bold;">👤 あなたの投稿（${authorLabel}）</div>`;
+  }
+  const friends = getFriendMap();
+  if (friends[targetId]) {
+    return `<div style="margin-top:6px; display:flex; align-items:center; justify-content:space-between; background:#fff8e1; border:1px solid #ffe082; border-radius:6px; padding:4px 8px; font-size:0.75rem;">
+      <span style="color:#e65100; font-weight:bold;">🤝 フレンド（${escapeHtml(friends[targetId].label || authorLabel)}）</span>
+    </div>`;
+  }
+  const isOutgoing = outgoingFriendRequests.some(r => r.to_id === targetId);
+  if (isOutgoing) {
+    return `<div style="margin-top:6px;">
+      <button type="button" disabled style="width:100%; background:#eceff1; color:#607d8b; border:1px solid #cfd8dc; border-radius:6px; padding:5px 8px; font-size:0.76rem; font-weight:bold;">⏳ フォロー申請中（${authorLabel}）</button>
+    </div>`;
+  }
+  const isIncoming = incomingFriendRequests.find(r => r.from_id === targetId);
+  if (isIncoming) {
+    return `<div style="margin-top:6px;">
+      <button type="button" onclick="approveFriendRequest(${isIncoming.id}, '${targetId}', '${escapeHtml(isIncoming.from_name || authorLabel)}')" style="width:100%; background:#ff7043; color:#fff; border:none; border-radius:6px; padding:6px 8px; font-size:0.76rem; font-weight:bold; cursor:pointer;">📩 申請が届いています（承認する）</button>
+    </div>`;
+  }
+  return `<div style="margin-top:6px;">
+    <button type="button" onclick="sendFriendRequest('${targetId}', '${authorLabel}', ${spot.id})" style="width:100%; background:#1976d2; color:#fff; border:none; border-radius:6px; padding:6px 8px; font-size:0.76rem; font-weight:bold; cursor:pointer;">➕ ${authorLabel} にフォロー申請</button>
+  </div>`;
+}
+
+async function sendFriendRequest(toId, toName, spotId) {
+  if (!supabaseClient) return alert('通信設定が未完了です。');
+  const myId = getMyFriendId();
+  let myName = localStorage.getItem('ebino_my_name') || '';
+  if (!myName) {
+    const input = prompt('相手に表示するあなたのニックネームを入力してください：', '');
+    if (input === null) return;
+    myName = input.trim() || 'えびのユーザー';
+    localStorage.setItem('ebino_my_name', myName);
+  }
+  const { error } = await supabaseClient.from('friend_requests').insert([{
+    from_id: myId,
+    from_name: myName,
+    to_id: toId,
+    status: 'pending'
+  }]);
+  if (error) return alert('フォロー申請の送信に失敗しました：' + (error.message || ''));
+  await loadFriendRequests();
+  const targetSpot = sharedSpots.find(s => s.id === spotId);
+  if (targetSpot && markerMap[spotId]) markerMap[spotId].setPopupContent(buildPopupHtml(targetSpot));
+  alert(`「${toName}」にフォロー申請を送りました！相手が承認するとフレンドになります。`);
+}
+
+async function approveFriendRequest(reqId, fromId, fromName) {
+  if (!supabaseClient) return;
+  const { error } = await supabaseClient
+    .from('friend_requests')
+    .update({ status: 'accepted' })
+    .eq('id', reqId);
+  if (error) return alert('承認に失敗しました：' + (error.message || ''));
+  const friends = getFriendMap();
+  friends[fromId] = { label: fromName || 'フレンド', addedAt: new Date().toISOString() };
+  saveFriendMap(friends);
+  await loadFriendRequests();
+  renderFriendList();
+  renderMarkers(currentFilter);
+  alert(`「${fromName}」とフレンドになりました！`);
+}
+
+async function rejectFriendRequest(reqId) {
+  if (!supabaseClient) return;
+  await supabaseClient.from('friend_requests').update({ status: 'rejected' }).eq('id', reqId);
+  await loadFriendRequests();
+  renderFriendList();
+}
+
 function openFriendModal() {
-  document.getElementById('myFriendIdDisplay').value = getMyFriendId();
+  document.getElementById('myFriendIdDisplay').textContent = getMyFriendId();
   document.getElementById('myNicknameInput').value = localStorage.getItem('ebino_my_name') || '';
   renderFriendList();
   document.getElementById('friendModal').style.display = 'flex';
@@ -2025,33 +2140,10 @@ function closeFriendModal() {
   document.getElementById('friendModal').style.display = 'none';
 }
 
-function copyMyFriendId() {
-  const id = getMyFriendId();
-  navigator.clipboard.writeText(id).then(() => {
-    alert('フレンドID「' + id + '」をコピーしました！友達に送ってください。');
-  }).catch(() => {
-    alert('あなたのフレンドIDは「' + id + '」です。');
-  });
-}
-
 function saveMyProfile() {
   const name = document.getElementById('myNicknameInput').value.trim();
   localStorage.setItem('ebino_my_name', name);
   alert('ニックネームを保存しました！');
-}
-
-function addFriend() {
-  const rawId = document.getElementById('addFriendIdInput').value.trim().toUpperCase();
-  const label = document.getElementById('addFriendLabelInput').value.trim() || 'フレンド';
-  if (!rawId) return alert('フレンドID（例：EBINO-1234）を入力してください。');
-  if (rawId === getMyFriendId()) return alert('自分自身のIDは登録できません。');
-  const friends = getFriendMap();
-  friends[rawId] = { label, addedAt: new Date().toISOString() };
-  saveFriendMap(friends);
-  document.getElementById('addFriendIdInput').value = '';
-  document.getElementById('addFriendLabelInput').value = '';
-  renderFriendList();
-  renderMarkers(currentFilter);
 }
 
 function removeFriend(id) {
@@ -2064,6 +2156,22 @@ function removeFriend(id) {
 }
 
 function renderFriendList() {
+  document.getElementById('incomingReqCount').textContent = incomingFriendRequests.length;
+  const reqContainer = document.getElementById('incomingReqContainer');
+  if (incomingFriendRequests.length === 0) {
+    reqContainer.innerHTML = '<div style="font-size:0.78rem; color:#888; padding:6px; text-align:center;">新しいフォロー申請はありません</div>';
+  } else {
+    reqContainer.innerHTML = incomingFriendRequests.map(r => `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid #ffe0b2; font-size:0.82rem;">
+        <div><strong>${escapeHtml(r.from_name || 'ゲスト')}</strong> <span style="color:#777; font-size:0.72rem;">(${r.from_id})</span></div>
+        <div style="display:flex; gap:4px;">
+          <button type="button" onclick="approveFriendRequest(${r.id}, '${r.from_id}', '${escapeHtml(r.from_name || 'フレンド')}')" style="background:#2e7d32; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-size:0.72rem; cursor:pointer;">承認</button>
+          <button type="button" onclick="rejectFriendRequest(${r.id})" style="background:#9e9e9e; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-size:0.72rem; cursor:pointer;">見送り</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
   const friends = getFriendMap();
   const keys = Object.keys(friends);
   document.getElementById('friendCount').textContent = keys.length;
@@ -2074,7 +2182,7 @@ function renderFriendList() {
   }
   container.innerHTML = keys.map(id => `
     <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid #eee; font-size:0.82rem;">
-      <div><strong>${friends[id].label}</strong> <span style="color:#666; font-size:0.75rem;">(${id})</span></div>
+      <div><strong>${escapeHtml(friends[id].label)}</strong> <span style="color:#666; font-size:0.75rem;">(${id})</span></div>
       <button type="button" onclick="removeFriend('${id}')" style="background:#ef5350; color:#fff; border:none; border-radius:6px; padding:3px 8px; font-size:0.72rem; cursor:pointer;">解除</button>
     </div>
   `).join('');
