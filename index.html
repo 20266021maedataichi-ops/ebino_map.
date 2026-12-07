@@ -1084,6 +1084,26 @@
         💡 地図上のピンの「➕ フォロー申請」を押すと相手に申請が届きます（ID: <span id="myFriendIdDisplay"></span>）
       </div>
     </div>
+      <div class="form-group" style="background:#f1f8e9; border:1px solid #c5e1a5; border-radius:8px; padding:10px;">
+      <label style="color:#33691e; font-weight:bold;">📱 別端末へのアカウント引き継ぎ</label>
+      <div style="font-size:0.75rem; color:#555; margin-bottom:6px;">
+        4桁の合言葉を設定すると、スマホや別PCから同じID・フレンド一覧を引き継げます。
+      </div>
+      <div style="display:flex; gap:6px; margin-bottom:8px;">
+        <input type="text" id="myPinInput" maxlength="4" inputmode="numeric" placeholder="4桁の合言葉（例: 1234）" style="flex:1; padding:6px 8px; border:1px solid #aed581; border-radius:6px; font-size:0.85rem;">
+        <button type="button" onclick="registerSyncPin()" style="background:#558b2f; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:0.8rem; font-weight:bold; cursor:pointer;">合言葉を登録</button>
+      </div>
+      <details style="font-size:0.78rem; color:#2e7d32;">
+        <summary style="cursor:pointer; font-weight:bold;">▶ 別端末のIDをこの端末に読み込む</summary>
+        <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">
+          <input type="text" id="importIdInput" placeholder="引き継ぎ元のID（例: EBINO-1234）" style="padding:6px 8px; border:1px solid #ccc; border-radius:6px; font-size:0.82rem;">
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="importPinInput" maxlength="4" inputmode="numeric" placeholder="4桁の合言葉" style="flex:1; padding:6px 8px; border:1px solid #ccc; border-radius:6px; font-size:0.82rem;">
+            <button type="button" onclick="importAccountFromOtherDevice()" style="background:#1976d2; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:0.8rem; font-weight:bold; cursor:pointer;">引き継ぐ</button>
+          </div>
+        </div>
+      </details>
+    </div>
 
     <div class="form-group">
       <label style="color:#d84315;">📩 届いたフォロー申請（<span id="incomingReqCount">0</span>件）</label>
@@ -2140,10 +2160,72 @@ function closeFriendModal() {
   document.getElementById('friendModal').style.display = 'none';
 }
 
-function saveMyProfile() {
+async function saveMyProfile() {
   const name = document.getElementById('myNicknameInput').value.trim();
   localStorage.setItem('ebino_my_name', name);
+  const savedPin = localStorage.getItem('ebino_my_pin');
+  if (supabaseClient && savedPin) {
+    await supabaseClient.from('user_profiles').upsert([{
+      friend_id: getMyFriendId(),
+      nickname: name,
+      pin_code: savedPin,
+      updated_at: new Date().toISOString()
+    }]);
+  }
   alert('ニックネームを保存しました！');
+}
+
+async function registerSyncPin() {
+  if (!supabaseClient) return alert('通信設定が未完了です。');
+  const pin = document.getElementById('myPinInput').value.trim();
+  if (!/^\d{4}$/.test(pin)) {
+    return alert('合言葉は4桁の半角数字（例: 1234）で入力してください。');
+  }
+  const myId = getMyFriendId();
+  const myName = localStorage.getItem('ebino_my_name') || document.getElementById('myNicknameInput').value.trim() || 'えびのユーザー';
+
+  const { error } = await supabaseClient.from('user_profiles').upsert([{
+    friend_id: myId,
+    nickname: myName,
+    pin_code: pin,
+    updated_at: new Date().toISOString()
+  }]);
+
+  if (error) return alert('登録に失敗しました：' + (error.message || ''));
+  localStorage.setItem('ebino_my_pin', pin);
+  alert(`引き継ぎ準備が完了しました！\n\n別端末では以下の2つを入力してください：\n・ID：${myId}\n・合言葉：${pin}`);
+}
+
+async function importAccountFromOtherDevice() {
+  if (!supabaseClient) return alert('通信設定が未完了です。');
+  const targetId = document.getElementById('importIdInput').value.trim().toUpperCase();
+  const targetPin = document.getElementById('importPinInput').value.trim();
+
+  if (!targetId || !/^\d{4}$/.test(targetPin)) {
+    return alert('引き継ぎ元のID（EBINO-XXXX）と4桁の合言葉を正しく入力してください。');
+  }
+
+  const { data, error } = await supabaseClient
+    .from('user_profiles')
+    .select('*')
+    .eq('friend_id', targetId)
+    .eq('pin_code', targetPin)
+    .maybeSingle();
+
+  if (error) return alert('照合エラーが発生しました：' + (error.message || ''));
+  if (!data) {
+    return alert('IDまたは4桁の合言葉が一致しません。元の端末で「合言葉を登録」が済んでいるか確認してください。');
+  }
+
+  localStorage.setItem('ebino_my_friend_id', data.friend_id);
+  localStorage.setItem('ebino_my_name', data.nickname || '');
+  localStorage.setItem('ebino_my_pin', data.pin_code);
+  localStorage.removeItem('ebino_friends_v1');
+
+  await loadFriendRequests();
+  openFriendModal();
+  renderMarkers(currentFilter);
+  alert(`「${data.nickname || data.friend_id}」のアカウントを引き継ぎました！\nフレンド一覧と投稿者情報も同期されました。`);
 }
 
 function removeFriend(id) {
