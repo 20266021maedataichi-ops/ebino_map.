@@ -808,6 +808,7 @@
 <div class="filter-bar">
   <div class="filter-cat-row">
     <button class="filter-btn active" id="filterAllBtn" onclick="filterSpots('all', this)">すべて</button>
+      <button class="filter-btn" id="filterFriendBtn" onclick="filterSpots('friend', this)">🤝 フレンドのみ</button>
     <button class="filter-btn" onclick="filterSpots('danger', this)">⚠️ 危険箇所</button>
     <button class="filter-btn" onclick="filterSpots('local', this)">🏪 ローカル・穴場</button>
     <button class="filter-btn" onclick="filterSpots('fishing', this)">🎣 釣り場</button>
@@ -817,6 +818,7 @@
     <button class="filter-btn" onclick="filterSpots('nature', this)">🌿 自然・生き物</button>
   </div>
   <div class="layer-controls-group">
+      <button class="map-layer-btn" id="friendModalBtn" onclick="openFriendModal()">🤝 フレンド管理</button>
     <button class="draw-poly-btn" id="drawPolyBtn" onclick="togglePolyDrawMode()">📐 エリア描画</button>
     <button class="map-layer-btn" id="mapLayerBtn" onclick="toggleBaseMap()">🛰️ 航空写真</button>
     <button class="hazard-toggle-btn" id="hazardBtn" onclick="toggleHazardPanel()">🛡️ 防災・地形</button>
@@ -1066,6 +1068,43 @@
     <div class="modal-actions">
       <button class="btn-cancel" onclick="closeEditCommentModal()">キャンセル</button>
       <button class="btn-submit" style="background:#1565c0;" id="updateCommentBtn" onclick="saveEditedComment()">コメントを更新</button>
+    </div>
+  </div>
+</div>
+    <div class="modal-overlay" id="friendModal">
+  <div class="modal">
+    <h2 style="color:#2e7d32;">🤝 フレンド登録・マイID</h2>
+    <div style="background:#f1f8e9; border:1px solid #c5e1a5; border-radius:8px; padding:10px; margin-bottom:12px;">
+      <div style="font-size:0.78rem; color:#555; margin-bottom:4px;">あなたのフレンドID（友達に教えよう）</div>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <input type="text" id="myFriendIdDisplay" readonly style="font-weight:bold; font-size:1rem; background:#fff; color:#1b5e20; letter-spacing:1px;" />
+        <button type="button" class="btn-submit" style="padding:8px 12px; white-space:nowrap;" onclick="copyMyFriendId()">コピー</button>
+      </div>
+      <div style="margin-top:8px;">
+        <label style="font-size:0.78rem;">あなたのニックネーム（投稿に表示・任意）</label>
+        <div style="display:flex; gap:6px; margin-top:3px;">
+          <input type="text" id="myNicknameInput" placeholder="例：えびの太郎" />
+          <button type="button" class="btn-submit" style="background:#1565c0; padding:8px 12px; white-space:nowrap;" onclick="saveMyProfile()">保存</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>フレンドのIDを追加する</label>
+      <div style="display:flex; gap:6px; margin-bottom:6px;">
+        <input type="text" id="addFriendIdInput" placeholder="例：EBINO-1234" style="text-transform:uppercase;" />
+        <input type="text" id="addFriendLabelInput" placeholder="メモ名（例：佐藤さん）" />
+      </div>
+      <button type="button" class="btn-submit" style="width:100%;" onclick="addFriend()">＋ フレンドに追加</button>
+    </div>
+
+    <div class="form-group">
+      <label>登録済みフレンド一覧（<span id="friendCount">0</span>人）</label>
+      <div id="friendListContainer" style="max-height:160px; overflow-y:auto; border:1px solid #ddd; border-radius:8px; padding:6px; background:#fafafa;"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" onclick="closeFriendModal()">閉じる</button>
     </div>
   </div>
 </div>
@@ -1842,16 +1881,22 @@
     currentFilter = filter;
     markersLayer.clearLayers();
     markerMap = {};
-    sharedSpots.forEach(spot => {
-      if (filter !== 'all' && spot.category !== filter) return;
-      const meta = catMeta[spot.category] || catMeta.local;
-      const customIcon = L.divIcon({
-        className: 'custom-pin',
-        html: `<div style="background:${meta.color}; width:24px; height:24px; border-radius:50%; border:3px solid white; box-shadow:0 2px 5px rgba(0,0,0,0.4);"></div>`,
-        iconSize: [24, 24], iconAnchor: [12, 12]
-      });
-      markerMap[spot.id] = L.marker([spot.lat, spot.lng], { icon: customIcon }).bindPopup(buildPopupHtml(spot), { maxWidth: 295 }).addTo(markersLayer);
+sharedSpots.forEach(spot => {
+    const isMyOrFriend = spot.author_id && (spot.author_id === getMyFriendId() || getFriendMap()[spot.author_id]);
+    if (filter === 'friend') {
+      if (!isMyOrFriend) return;
+    } else if (filter !== 'all' && spot.category !== filter) {
+      return;
+    }
+    const meta = catMeta[spot.category] || catMeta.local;
+    const borderStyle = isMyOrFriend ? 'border:3px solid #ffb300; box-shadow:0 0 8px rgba(255,179,0,0.85);' : 'border:3px solid white; box-shadow:0 2px 5px rgba(0,0,0,0.4);';
+    const customIcon = L.divIcon({
+      className: 'custom-pin',
+      html: `<div style="background:${meta.color}; width:24px; height:24px; border-radius:50%; ${borderStyle}"></div>`,
+      iconSize: [24, 24], iconAnchor: [12, 12]
     });
+    markerMap[spot.id] = L.marker([spot.lat, spot.lng], { icon: customIcon }).bindPopup(buildPopupHtml(spot), { maxWidth: 295 }).addTo(markersLayer);
+  });
   }
 
   function openEditModal(id) {
@@ -1929,8 +1974,11 @@
       let imgData = '';
       if (photoInput.files && photoInput.files[0]) imgData = await compressImage(photoInput.files[0]);
       const { error } = await supabaseClient.from('spots').insert([{
-        category, title, desc, lat, lng, img: imgData, reactions: { like: 0, check: 0, idea: 0, heart: 0 }, comments: []
-      }]);
+      category, title, desc, lat, lng, img: imgData,
+      author_id: getMyFriendId(),
+      author_name: localStorage.getItem('ebino_my_name') || '',
+      reactions: { like: 0, check: 0, idea: 0, heart: 0 }, comments: []
+    }]);
       if (error) throw error;
       map.setView([lat, lng], 16); closeModal();
       document.getElementById('spotTitle').value = ''; document.getElementById('spotDesc').value = ''; photoInput.value = '';
@@ -1945,6 +1993,92 @@
     renderMarkers(cat);
       renderMapAreas(cat);
   }
+    // ===== フレンドID管理（ローカル保存・ログイン不要） =====
+function getMyFriendId() {
+  let id = localStorage.getItem('ebino_my_friend_id');
+  if (!id) {
+    const num = Math.floor(1000 + Math.random() * 9000);
+    id = 'EBINO-' + num;
+    localStorage.setItem('ebino_my_friend_id', id);
+  }
+  return id;
+}
+
+function getFriendMap() {
+  try {
+    return JSON.parse(localStorage.getItem('ebino_friends_v1') || '{}');
+  } catch (e) { return {}; }
+}
+
+function saveFriendMap(mapObj) {
+  localStorage.setItem('ebino_friends_v1', JSON.stringify(mapObj));
+}
+
+function openFriendModal() {
+  document.getElementById('myFriendIdDisplay').value = getMyFriendId();
+  document.getElementById('myNicknameInput').value = localStorage.getItem('ebino_my_name') || '';
+  renderFriendList();
+  document.getElementById('friendModal').style.display = 'flex';
+}
+
+function closeFriendModal() {
+  document.getElementById('friendModal').style.display = 'none';
+}
+
+function copyMyFriendId() {
+  const id = getMyFriendId();
+  navigator.clipboard.writeText(id).then(() => {
+    alert('フレンドID「' + id + '」をコピーしました！友達に送ってください。');
+  }).catch(() => {
+    alert('あなたのフレンドIDは「' + id + '」です。');
+  });
+}
+
+function saveMyProfile() {
+  const name = document.getElementById('myNicknameInput').value.trim();
+  localStorage.setItem('ebino_my_name', name);
+  alert('ニックネームを保存しました！');
+}
+
+function addFriend() {
+  const rawId = document.getElementById('addFriendIdInput').value.trim().toUpperCase();
+  const label = document.getElementById('addFriendLabelInput').value.trim() || 'フレンド';
+  if (!rawId) return alert('フレンドID（例：EBINO-1234）を入力してください。');
+  if (rawId === getMyFriendId()) return alert('自分自身のIDは登録できません。');
+  const friends = getFriendMap();
+  friends[rawId] = { label, addedAt: new Date().toISOString() };
+  saveFriendMap(friends);
+  document.getElementById('addFriendIdInput').value = '';
+  document.getElementById('addFriendLabelInput').value = '';
+  renderFriendList();
+  renderMarkers(currentFilter);
+}
+
+function removeFriend(id) {
+  if (!confirm('このフレンドを解除しますか？')) return;
+  const friends = getFriendMap();
+  delete friends[id];
+  saveFriendMap(friends);
+  renderFriendList();
+  renderMarkers(currentFilter);
+}
+
+function renderFriendList() {
+  const friends = getFriendMap();
+  const keys = Object.keys(friends);
+  document.getElementById('friendCount').textContent = keys.length;
+  const container = document.getElementById('friendListContainer');
+  if (keys.length === 0) {
+    container.innerHTML = '<div style="font-size:0.8rem; color:#777; padding:8px; text-align:center;">まだフレンドが登録されていません</div>';
+    return;
+  }
+  container.innerHTML = keys.map(id => `
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid #eee; font-size:0.82rem;">
+      <div><strong>${friends[id].label}</strong> <span style="color:#666; font-size:0.75rem;">(${id})</span></div>
+      <button type="button" onclick="removeFriend('${id}')" style="background:#ef5350; color:#fff; border:none; border-radius:6px; padding:3px 8px; font-size:0.72rem; cursor:pointer;">解除</button>
+    </div>
+  `).join('');
+}
 
   map.on('click', (e) => {
       if (isDrawingPoly) {
