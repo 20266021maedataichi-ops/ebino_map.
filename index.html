@@ -1939,29 +1939,39 @@ sharedSpots.forEach(spot => {
   function closeEditModal() { document.getElementById('editModal').style.display = 'none'; }
 
   async function saveEditedSpot() {
-    const id = parseInt(document.getElementById('editSpotId').value, 10);
-    const category = document.getElementById('editSpotCategory').value;
-    const title = document.getElementById('editSpotTitle').value.trim();
-    const desc = document.getElementById('editSpotDesc').value.trim();
-    const updateBtn = document.getElementById('updateBtn');
-    if (!title) return alert('タイトルを入力してください。');
-    updateBtn.disabled = true; updateBtn.textContent = '更新中...';
-    try {
-      const { error } = await supabaseClient.rpc('admin_update_spot', { admin_pass: adminPassword, target_id: id, new_category: category, new_title: title, new_desc: desc });
-      if (error) throw error;
-      closeEditModal(); await loadSpots(); alert('投稿内容を更新しました！');
-    } catch (err) { alert('更新に失敗しました：' + (err.message || '')); }
-    finally { updateBtn.disabled = false; updateBtn.textContent = '変更を保存する'; }
-  }
+  const id = parseInt(document.getElementById('editSpotId').value, 10);
+  const category = document.getElementById('editSpotCategory').value;
+  const title = document.getElementById('editSpotTitle').value.trim();
+  const desc = document.getElementById('editSpotDesc').value.trim();
+  const updateBtn = document.getElementById('updateBtn');
+  if (!title) return alert('タイトルを入力してください。');
+  updateBtn.disabled = true; updateBtn.textContent = '更新中...';
+  try {
+    let error;
+    if (adminPassword) {
+      ({ error } = await supabaseClient.rpc('admin_update_spot', { admin_pass: adminPassword, target_id: id, new_category: category, new_title: title, new_desc: desc }));
+    } else {
+      ({ error } = await supabaseClient.rpc('update_own_spot', { target_id: id, req_author_id: getFriendId(), new_category: category, new_title: title, new_desc: desc }));
+    }
+    if (error) throw error;
+    closeEditModal(); await loadSpots(); alert('投稿内容を更新しました！');
+  } catch (err) { alert('更新に失敗しました：' + (err.message || '')); }
+  finally { updateBtn.disabled = false; updateBtn.textContent = '変更を保存する'; }
+}
 
-  async function deleteSpot(id) {
-    if (!confirm('この投稿を完全に削除しますか？')) return;
-    try {
-      const { error } = await supabaseClient.rpc('admin_delete_spot', { admin_pass: adminPassword, target_id: id });
-      if (error) throw error;
-      await loadSpots(); alert('投稿を削除しました。');
-    } catch (err) { alert('削除に失敗しました：' + (err.message || '')); }
-  }
+async function deleteSpot(id) {
+  if (!confirm('この投稿を完全に削除しますか？')) return;
+  try {
+    let error;
+    if (adminPassword) {
+      ({ error } = await supabaseClient.rpc('admin_delete_spot', { admin_pass: adminPassword, target_id: id }));
+    } else {
+      ({ error } = await supabaseClient.rpc('delete_own_spot', { target_id: id, req_author_id: getFriendId() }));
+    }
+    if (error) throw error;
+    await loadSpots(); alert('投稿を削除しました。');
+  } catch (err) { alert('削除に失敗しました：' + (err.message || '')); }
+}
 
   function escapeHtml(str) {
     if (!str) return '';
