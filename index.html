@@ -1952,7 +1952,7 @@ sharedSpots.forEach(spot => {
     if (adminPassword) {
       ({ error } = await supabaseClient.rpc('admin_update_spot', { admin_pass: adminPassword, target_id: id, new_category: category, new_title: title, new_desc: desc }));
     } else {
-      ({ error } = await supabaseClient.rpc('update_own_spot', { target_id: id, req_author_id: getFriendId(), new_category: category, new_title: title, new_desc: desc }));
+      ({ error } = await supabaseClient.rpc('update_own_spot', { target_id: id, req_author_id: getMyFriendId(), new_category: category, new_title: title, new_desc: desc }));
     }
     if (error) throw error;
     closeEditModal(); await loadSpots(); alert('投稿内容を更新しました！');
@@ -1967,7 +1967,7 @@ async function deleteSpot(id) {
     if (adminPassword) {
       ({ error } = await supabaseClient.rpc('admin_delete_spot', { admin_pass: adminPassword, target_id: id }));
     } else {
-      ({ error } = await supabaseClient.rpc('delete_own_spot', { target_id: id, req_author_id: getFriendId() }));
+      ({ error } = await supabaseClient.rpc('delete_own_spot', { target_id: id, req_author_id: getMyFriendId() }));
     }
     if (error) throw error;
     await loadSpots(); alert('投稿を削除しました。');
