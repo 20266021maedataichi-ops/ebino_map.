@@ -2103,7 +2103,8 @@ function buildFollowButtonHtml(spot) {
   const authorLabel = escapeHtml(spot.author_name || '地域の投稿者');
   if (!targetId) return '';
   if (targetId === myId) {
-    return `<div style="margin-top:6px; font-size:0.75rem; color:#2e7d32; font-weight:bold;">👤 あなたの投稿（${authorLabel}）</div>`;
+    const ownBtns = !adminPassword ? `<div class="admin-popup-actions" style="margin-top:6px;"><button class="btn-edit-sm" onclick="openEditModal(${spot.id})">✏️ ピン編集</button><button class="btn-del-sm" onclick="deleteSpot(${spot.id})">🗑️ ピン削除</button></div>` : '';
+    return `<div style="margin-top:6px; font-size:0.75rem; color:#2e7d32; font-weight:bold;">👤 あなたの投稿 (${authorLabel})</div>${ownBtns}`;
   }
   const friends = getFriendMap();
   if (friends[targetId]) {
