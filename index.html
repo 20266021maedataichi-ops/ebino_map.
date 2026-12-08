@@ -1682,7 +1682,8 @@
         }).join('')
       : '<div style="color:#888; font-size:0.72rem;">まだ現地追記はありません。</div>';
 
-    const adminControls = adminPassword ? `<div class="admin-popup-actions"><button class="btn-edit-sm" onclick="openEditModal(${spot.id})">✏️ ピン編集</button><button class="btn-del-sm" onclick="deleteSpot(${spot.id})">🗑️ ピン削除</button></div>` : '';
+    const canEditSpot = adminPassword || (spot.author_id && typeof getFriendId === 'function' && spot.author_id === getFriendId());
+  const adminControls = canEditSpot ? `<div class="admin-popup-actions"><button class="btn-edit-sm" onclick="openEditModal(${spot.id})">✏️ ピン編集</button><button class="btn-del-sm" onclick="deleteSpot(${spot.id})">🗑️ ピン削除</button></div>` : '';
       const visibilityBadge = spot.visibility === 'friends'
     ? `<span class="badge" style="background:#ef6c00; margin-left:4px;">🔒 フレンド限定</span>`
     : '';
