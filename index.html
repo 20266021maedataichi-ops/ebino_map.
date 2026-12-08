@@ -822,6 +822,8 @@
     <button class="draw-poly-btn" id="drawPolyBtn" onclick="togglePolyDrawMode()">📐 エリア描画</button>
     <button class="map-layer-btn" id="mapLayerBtn" onclick="toggleBaseMap()">🛰️ 航空写真</button>
     <button class="hazard-toggle-btn" id="hazardBtn" onclick="toggleHazardPanel()">🛡️ 防災・地形</button>
+      <button class="map-layer-btn" id="quickDraftBtn" onclick="recordQuickDraftPin()" style="background:#fff8e1; border-color:#ffb300; color:#e65100; font-weight:bold;">⚡ 仮ピン</button>
+      <button class="map-layer-btn" id="draftListBtn" onclick="openDraftListModal()" style="background:#f3e5f5; border-color:#ce93d8; color:#6a1b9a;">📋 仮ピン整理 (<span id="draftPinCount">0</span>)</button>
   </div>
 </div>
        <div class="hashtag-bar" id="hashtagBar">
@@ -3393,6 +3395,210 @@ setTimeout(() => {
     });
   }
 }, 800);
+</script>
+    <!-- 街歩き仮ピン（下書き）整理モーダル -->
+<div class="modal-overlay" id="draftListModal" onclick="if(event.target===this) closeDraftListModal()">
+  <div class="modal" style="max-width:480px;">
+    <div class="dash-header">
+      <h2 style="color:#6a1b9a;">📋 街歩き仮ピン（下書き）整理</h2>
+      <button class="nav-close-btn" onclick="closeDraftListModal()" title="閉じる">×</button>
+    </div>
+    <div style="font-size:0.78rem; color:#555; background:#f3e5f5; border:1px solid #e1bee7; border-radius:8px; padding:8px 10px; margin-bottom:10px;">
+      現場でワンタップ記録した未公開の下書きピンです。時間があるときに<strong>「✏️ 仕上げて投稿」</strong>を押すと、位置情報が自動入力された状態で投稿画面が開きます。
+    </div>
+    <div id="draftPinsContainer" style="max-height:320px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
+    <div class="modal-actions" style="margin-top:12px;">
+      <button type="button" class="btn-cancel" onclick="closeDraftListModal()">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DRAFT_PINS_KEY = 'ebino_quick_draft_pins_v1';
+let draftPinsLayer = null;
+let editingDraftId = null;
+
+function getDraftPins() {
+  try {
+    return JSON.parse(localStorage.getItem(DRAFT_PINS_KEY) || '[]');
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveDraftPins(list) {
+  localStorage.setItem(DRAFT_PINS_KEY, JSON.stringify(list));
+  updateDraftCountBadge();
+  renderDraftMarkersOnMap();
+}
+
+function updateDraftCountBadge() {
+  const el = document.getElementById('draftPinCount');
+  if (el) el.textContent = getDraftPins().length;
+}
+
+function showQuickToast(msg) {
+  let toast = document.getElementById('quickDraftToast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'quickDraftToast';
+    toast.style.cssText = 'position:fixed; bottom:80px; left:50%; transform:translateX(-50%); background:rgba(33,33,33,0.92); color:#fff; padding:10px 18px; border-radius:24px; font-size:0.85rem; font-weight:bold; z-index:99999; box-shadow:0 4px 12px rgba(0,0,0,0.25); pointer-events:none; transition:opacity 0.25s;';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.style.opacity = '1';
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => { toast.style.opacity = '0'; }, 2600);
+}
+
+function recordQuickDraftPin() {
+  const btn = document.getElementById('quickDraftBtn');
+  if (!navigator.geolocation) {
+    alert('この端末・ブラウザではGPS位置情報が利用できません。');
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = '📡 測位中...'; }
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const lat = Number(pos.coords.latitude.toFixed(6));
+      const lng = Number(pos.coords.longitude.toFixed(6));
+      const now = new Date();
+      const timeStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      const drafts = getDraftPins();
+      drafts.unshift({
+        id: 'draft_' + Date.now(),
+        lat,
+        lng,
+        createdAt: timeStr,
+        note: ''
+      });
+      saveDraftPins(drafts);
+
+      if (typeof map !== 'undefined' && map) {
+        map.setView([lat, lng], Math.max(map.getZoom(), 16));
+      }
+      if (btn) { btn.disabled = false; btn.textContent = '⚡ 仮ピン'; }
+      showQuickToast(`⚡ 現在地に仮ピンを記録しました（${timeStr}）`);
+    },
+    (err) => {
+      if (btn) { btn.disabled = false; btn.textContent = '⚡ 仮ピン'; }
+      alert('現在地を取得できませんでした。位置情報の許可設定を確認してください。');
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+  );
+}
+
+function renderDraftMarkersOnMap() {
+  if (typeof map === 'undefined' || !map) return;
+  if (!draftPinsLayer) {
+    draftPinsLayer = L.layerGroup().addTo(map);
+  }
+  draftPinsLayer.clearLayers();
+
+  const drafts = getDraftPins();
+  drafts.forEach((d, idx) => {
+    const icon = L.divIcon({
+      className: 'custom-draft-pin',
+      html: `<div style="background:#ff9800; color:#fff; width:26px; height:26px; border-radius:50%; border:2px dashed #fff; box-shadow:0 2px 6px rgba(0,0,0,0.45); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:bold;">仮</div>`,
+      iconSize: [26, 26],
+      iconAnchor: [13, 13]
+    });
+
+    const popupHtml = `
+      <div style="min-width:190px;">
+        <span class="badge" style="background:#ff9800;">📝 未公開の仮ピン</span>
+        <div style="font-size:0.8rem; color:#555; margin:6px 0;">記録時刻：<strong>${d.createdAt}</strong><br>座標：${d.lat}, ${d.lng}</div>
+        <div style="display:flex; gap:6px; margin-top:8px;">
+          <button type="button" onclick="promoteDraftToSpot('${d.id}')" style="flex:1; background:#2e7d32; color:#fff; border:none; border-radius:6px; padding:6px 8px; font-size:0.78rem; font-weight:bold; cursor:pointer;">✏️ 仕上げて投稿</button>
+          <button type="button" onclick="deleteDraftPin('${d.id}')" style="background:#ef5350; color:#fff; border:none; border-radius:6px; padding:6px 8px; font-size:0.78rem; cursor:pointer;">削除</button>
+        </div>
+      </div>
+    `;
+    L.marker([d.lat, d.lng], { icon }).bindPopup(popupHtml).addTo(draftPinsLayer);
+  });
+}
+
+function openDraftListModal() {
+  const container = document.getElementById('draftPinsContainer');
+  const drafts = getDraftPins();
+  if (drafts.length === 0) {
+    container.innerHTML = '<div style="text-align:center; color:#888; padding:24px 8px; font-size:0.85rem;">現在、未整理の仮ピンはありません。<br>街歩き中に「⚡ 仮ピン」を押すとここに溜まります。</div>';
+  } else {
+    container.innerHTML = drafts.map((d, i) => `
+      <div style="border:1px solid #e0e0e0; border-left:4px solid #ff9800; border-radius:8px; padding:10px; background:#fffdf7; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div style="font-size:0.82rem;">
+          <div style="font-weight:bold; color:#e65100;">#${drafts.length - i} 仮ピン（${d.createdAt}）</div>
+          <div style="color:#666; font-size:0.75rem; margin-top:2px;">緯度: ${d.lat} / 経度: ${d.lng}</div>
+        </div>
+        <div style="display:flex; gap:5px; flex-shrink:0;">
+          <button type="button" onclick="focusDraftOnMap('${d.id}')" style="background:#eceff1; color:#37474f; border:none; border-radius:6px; padding:6px 8px; font-size:0.75rem; cursor:pointer;">📍確認</button>
+          <button type="button" onclick="promoteDraftToSpot('${d.id}')" style="background:#2e7d32; color:#fff; border:none; border-radius:6px; padding:6px 10px; font-size:0.75rem; font-weight:bold; cursor:pointer;">✏️ 仕上げて投稿</button>
+          <button type="button" onclick="deleteDraftPin('${d.id}')" style="background:#ffebee; color:#c62828; border:none; border-radius:6px; padding:6px 8px; font-size:0.75rem; cursor:pointer;">🗑️</button>
+        </div>
+      </div>
+    `).join('');
+  }
+  document.getElementById('draftListModal').style.display = 'flex';
+}
+
+function closeDraftListModal() {
+  document.getElementById('draftListModal').style.display = 'none';
+}
+
+function focusDraftOnMap(draftId) {
+  const target = getDraftPins().find(d => d.id === draftId);
+  if (!target || typeof map === 'undefined' || !map) return;
+  closeDraftListModal();
+  map.setView([target.lat, target.lng], 17);
+}
+
+function deleteDraftPin(draftId) {
+  if (!confirm('この仮ピンを削除しますか？')) return;
+  const next = getDraftPins().filter(d => d.id !== draftId);
+  saveDraftPins(next);
+  if (document.getElementById('draftListModal').style.display === 'flex') {
+    openDraftListModal();
+  }
+}
+
+function promoteDraftToSpot(draftId) {
+  const target = getDraftPins().find(d => d.id === draftId);
+  if (!target) return;
+  editingDraftId = draftId;
+  closeDraftListModal();
+
+  const latLngInput = document.getElementById('spotLatLng');
+  if (latLngInput) latLngInput.value = `${target.lat}, ${target.lng}`;
+  const titleInput = document.getElementById('spotTitle');
+  if (titleInput) titleInput.value = '';
+  const descInput = document.getElementById('spotDesc');
+  if (descInput) descInput.value = `【街歩き記録 ${target.createdAt}】`;
+
+  const postModal = document.getElementById('postModal') || document.getElementById('spotModal') || document.querySelector('.modal-overlay');
+  if (postModal) postModal.style.display = 'flex';
+}
+
+// 正式投稿（addSpot）が完了したら、元の仮ピンを自動削除する連携フック
+setTimeout(() => {
+  updateDraftCountBadge();
+  renderDraftMarkersOnMap();
+
+  if (typeof addSpot === 'function') {
+    const origAddSpot = addSpot;
+    addSpot = async function(...args) {
+      const beforeCount = typeof sharedSpots !== 'undefined' ? sharedSpots.length : -1;
+      await origAddSpot.apply(this, args);
+      const afterCount = typeof sharedSpots !== 'undefined' ? sharedSpots.length : -1;
+      if (editingDraftId && (afterCount > beforeCount || document.getElementById('spotTitle')?.value === '')) {
+        const next = getDraftPins().filter(d => d.id !== editingDraftId);
+        saveDraftPins(next);
+        editingDraftId = null;
+      }
+    };
+  }
+}, 900);
 </script>
     <!-- 保存済みルート一覧・絞り込みモーダル -->
 <div class="modal-overlay" id="routeListModal" onclick="if(event.target===this) closeRouteListModal()">
