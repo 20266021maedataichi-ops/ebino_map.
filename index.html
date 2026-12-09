@@ -1572,10 +1572,13 @@
       return;
     }
 
-    const matched = sharedSpots.filter(spot => {
-      if (!keyword) return true;
-      return (spot.title || '').toLowerCase().includes(keyword) || (spot.desc || '').toLowerCase().includes(keyword);
-    });
+  const myId = getMyFriendId();
+  const friends = getFriendMap();
+  const matched = sharedSpots.filter(spot => {
+    if (spot.visibility === 'friends' && spot.author_id !== myId && !friends[spot.author_id]) return false;
+    if (!keyword) return true;
+    return (spot.title || '').toLowerCase().includes(keyword) || (spot.desc || '').toLowerCase().includes(keyword);
+  });
 
     if (matched.length === 0) {
       listEl.innerHTML = `<div style="font-size:0.76rem; color:#c62828; padding:4px;">「${escapeHtml(keyword)}」に一致するピンが見つかりませんでした。</div>`;
