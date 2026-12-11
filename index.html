@@ -4175,7 +4175,8 @@ async function generateInquiryReport() {
     const rowsHtml = filteredSpots.length > 0 ? filteredSpots.map((s, idx) => {
       const catName = catLabels[s.category] || s.category || '未分類';
       const title = (s.title || s.name || '名称なし').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const desc = (s.description || s.memo || '詳細メモなし').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const rawDesc = s.description || s.memo || s.comment || s.note || s.detail || s.details || s.content || s.text || '詳細メモなし';
+      const desc = String(rawDesc).replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const lat = s.lat ? Number(s.lat).toFixed(5) : '-';
       const lng = s.lng ? Number(s.lng).toFixed(5) : '-';
       const date = s.created_at ? new Date(s.created_at).toLocaleDateString('ja-JP') : '-';
