@@ -947,7 +947,7 @@
 
 <button class="fab-btn" onclick="openModal()">＋ スポットを投稿</button>
 
-<div class="modal-overlay" id="locationModal" style="display: flex;">
+<div class="modal-overlay" id="locationModal" style="display: flex;" onclick="if(event.target===this) document.getElementById('locationModal').style.display='none'">
   <div class="modal">
     <h2>📍 エリア切替・登録ピンへワープ</h2>
     <p style="font-size:0.82rem; color:#555; margin-bottom:12px;">表示するエリアを選ぶか、登録済みのピン名を検索してワープできます。</p>
@@ -979,6 +979,9 @@
         </div>
       </div>
     </div>
+      <button type="button" onclick="document.getElementById('locationModal').style.display='none'" style="width:100%; margin-top:12px; padding:10px; background:#e0e0e0; color:#333; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">
+      ✕ 閉じる（キャンセル）
+    </button>
   </div>
 </div>
 
