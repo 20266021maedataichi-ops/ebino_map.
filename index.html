@@ -4374,9 +4374,58 @@ async function generateInquiryReport() {
           </tbody>
         </table>
 
-        <div class="memo-section">
-          <div style="font-size:12px; font-weight:bold; color:#1b5e20; margin-bottom:4px;">📝 考察・地域への提案メモ（探究学習まとめ欄）</div>
-        </div>
+        <div class="memo-section" style="height:auto; min-height:115px; background:#f8fafc;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <span style="font-size:12.5px; font-weight:bold; color:#1b5e20;">🤖 AI地域課題アドバイザー（自動データ分析・考察提案）</span>
+        <span style="font-size:10px; color:#64748b; background:#e2e8f0; padding:2px 6px; border-radius:4px;">※クリックして直接編集可</span>
+      </div>
+      <div id="aiProposalBox" contenteditable="true" style="font-size:11.5px; line-height:1.65; color:#1e293b; outline:none;">
+        ${(() => {
+          const total = filteredSpots.length;
+          if (total === 0) return '現在選択中の条件に一致するデータがありません。フィルターを変更して再出力してください。';
+          const counts = {};
+          const tagCounts = {};
+          const areas = { '加久藤エリア': 0, '飯野エリア': 0, '真幸・京町エリア': 0, 'えびの市周辺・その他': 0 };
+          filteredSpots.forEach(s => {
+            const c = s.category || 'other';
+            counts[c] = (counts[c] || 0) + 1;
+            const lng = parseFloat(s.lng);
+            if (!isNaN(lng)) {
+              if (lng >= 130.82 && lng < 130.86) areas['加久藤エリア']++;
+              else if (lng >= 130.86 && lng <= 130.92) areas['飯野エリア']++;
+              else if (lng >= 130.74 && lng < 130.82) areas['真幸・京町エリア']++;
+              else areas['えびの市周辺・その他']++;
+            }
+            const txt = `${s.title || ''} ${s.description || ''} ${s.memo || ''}`;
+            const tags = txt.match(/#[^\s# ]+/g) || [];
+            tags.forEach(t => { tagCounts[t] = (tagCounts[t] || 0) + 1; });
+          });
+          const topCatKey = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+          const topCatName = (catLabels[topCatKey] || topCatKey).replace(/^[^\s]+\s/, '');
+          const topCatRatio = Math.round((counts[topCatKey] / total) * 100);
+          const topArea = Object.keys(areas).sort((a, b) => areas[b] - areas[a])[0];
+          const topTag = Object.keys(tagCounts).sort((a, b) => tagCounts[b] - tagCounts[a])[0];
+          const dangerCnt = counts['danger'] || 0;
+          const restCnt = counts['rest'] || 0;
+
+          let analysis = `<strong>【1. 調査データの傾向分析】</strong><br>抽出された全 <strong>${total}件</strong> のうち、<strong>「${topCatName}」</strong>が <strong>${counts[topCatKey]}件（全体の${topCatRatio}%）</strong> と最多を占めており、特に <strong>${topArea}（${areas[topArea]}件）</strong> に調査データが集中しています。`;
+          if (topTag) analysis += `また、関連キーワードとして <strong>「${topTag}」</strong> が最も多く記録されており、地域の現場課題や注目テーマが明確に表れています。`;
+
+          let proposal = `<br><strong>【2. 地域創生・課題解決への提案】</strong><br>`;
+          if (dangerCnt >= 3) {
+            proposal += `・危険箇所が <strong>${dangerCnt}件</strong> 報告されています。通学時間帯の見守り強化やカーブミラー・注意喚起看板の設置優先度を自治会・学校と共有することを提案します。<br>`;
+          } else if (dangerCnt > 0) {
+            proposal += `・報告された危険箇所（${dangerCnt}件）について、雨天時や夕暮れ時の視認性を含めた継続的な現地モニタリングを推奨します。<br>`;
+          }
+          if ((counts['local'] || 0) + (counts['gourmet'] || 0) >= 2 && restCnt === 0) {
+            proposal += `・地域資源やグルメ情報に対して「休憩所」のデータが不足しています。回遊性を高めるため、ベンチやトイレ等の休憩スポットを併せてマッピングすると観光・散策マップとしての実用性が向上します。`;
+          } else {
+            proposal += `・データが集中している${topArea}の知見をモデルケースとし、今後は周辺地区へのフィールドワーク拡大と、地域住民・観光客向けの情報発信（QRコード配布等）への活用を提案します。`;
+          }
+          return analysis + proposal;
+        })()}
+      </div>
+    </div>
       </body>
       </html>
     `);
