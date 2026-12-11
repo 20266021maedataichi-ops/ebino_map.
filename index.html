@@ -665,11 +665,9 @@
     <h1 style="font-size: 0.98rem; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">🗺️ えびの地域共創＆探究マップ</h1>
   </div>
 
-  <div class="header-compact-right" style="display:flex; align-items:center; gap:5px; overflow-x:auto; flex-shrink:0;">
+<div class="header-compact-right" style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
     <button id="weatherBtn" class="weather-header-btn" onclick="toggleWeatherPanel()" style="white-space:nowrap; flex-shrink:0;">🌤️ 天気読込中</button>
-    <button type="button" class="nav-btn" onclick="startGpsTrackRecording()" style="background:#ef6c00; color:#fff; padding:4px 8px; font-size:0.74rem; border-radius:12px; border:none; white-space:nowrap; flex-shrink:0; cursor:pointer;">🧭 記録</button>
-    <button type="button" id="fishingToggleBtn" class="fishing-toggle-btn" onclick="toggleFishingOverlay()" style="white-space:nowrap; flex-shrink:0;">🎣 釣りモード</button>
-    <button type="button" class="nav-btn" onclick="generateInquiryReport()" style="background:#1565c0; color:#fff; padding:4px 8px; font-size:0.74rem; border-radius:12px; border:none; font-weight:bold; white-space:nowrap; flex-shrink:0; cursor:pointer;">📄 レポート</button>
+    <button type="button" class="nav-btn" onclick="generateInquiryReport()" style="background:#1565c0; color:#fff; padding:5px 10px; font-size:0.76rem; border-radius:12px; border:none; font-weight:bold; white-space:nowrap; flex-shrink:0; cursor:pointer;">📄 レポート</button>
     <button type="button" class="menu-toggle-btn" onclick="openToolDrawer()" style="white-space:nowrap; flex-shrink:0;">☰ メニュー</button>
   </div>
 </header>
@@ -764,6 +762,39 @@
     </div>
 
     <div>
+        <div>
+      <div class="drawer-section-title">🗺️ マップ表示・調査ツール</div>
+      <div class="drawer-grid">
+        <button type="button" class="drawer-item-btn" id="mapLayerBtn" onclick="closeToolDrawer(); toggleBaseMap();">
+          <span>🛰️ 航空写真</span>
+          <span class="drawer-item-sub">地図・衛星写真の切替</span>
+        </button>
+        <button type="button" class="drawer-item-btn" id="hazardBtn" onclick="closeToolDrawer(); toggleHazardPanel();">
+          <span>🛡️ 防災・地形</span>
+          <span class="drawer-item-sub">ハザード・標高表示</span>
+        </button>
+        <button type="button" class="drawer-item-btn" id="drawPolyBtn" onclick="closeToolDrawer(); togglePolyDrawMode();">
+          <span>📐 エリア描画</span>
+          <span class="drawer-item-sub">調査範囲・面積を計測</span>
+        </button>
+        <button type="button" class="drawer-item-btn" id="fishingToggleBtn" onclick="closeToolDrawer(); toggleFishingOverlay();">
+          <span>🎣 釣りモード</span>
+          <span class="drawer-item-sub">禁漁区・遊漁ルール表示</span>
+        </button>
+        <button type="button" class="drawer-item-btn" id="quickDraftBtn" onclick="closeToolDrawer(); recordQuickDraftPin();" style="background:#fff8e1; border-color:#ffb300;">
+          <span>⚡ 仮ピン記録</span>
+          <span class="drawer-item-sub">現地で素早く位置保存</span>
+        </button>
+        <button type="button" class="drawer-item-btn" id="draftListBtn" onclick="closeToolDrawer(); openDraftListModal();" style="background:#f3e5f5; border-color:#ce93d8;">
+          <span>📋 仮ピン整理 (<span id="draftPinCount">0</span>)</span>
+          <span class="drawer-item-sub">下書きピンの編集・公開</span>
+        </button>
+        <button type="button" class="drawer-item-btn" id="friendModalBtn" onclick="closeToolDrawer(); openFriendModal();" style="grid-column: span 2;">
+          <span>🤝 フレンド管理</span>
+          <span class="drawer-item-sub">調査メンバーの承認・共有設定</span>
+        </button>
+      </div>
+    </div>
       <div class="drawer-section-title">🚨 防災・エリア検索</div>
       <div class="drawer-grid">
         <button type="button" class="drawer-item-btn" onclick="closeToolDrawer(); openEvacModal();">
@@ -818,14 +849,7 @@
     <button class="filter-btn" onclick="filterSpots('rest', this)">🪑 休憩所</button>
     <button class="filter-btn" onclick="filterSpots('nature', this)">🌿 自然・生き物</button>
   </div>
-  <div class="layer-controls-group">
-      <button class="map-layer-btn" id="friendModalBtn" onclick="openFriendModal()">🤝 フレンド管理</button>
-    <button class="draw-poly-btn" id="drawPolyBtn" onclick="togglePolyDrawMode()">📐 エリア描画</button>
-    <button class="map-layer-btn" id="mapLayerBtn" onclick="toggleBaseMap()">🛰️ 航空写真</button>
-    <button class="hazard-toggle-btn" id="hazardBtn" onclick="toggleHazardPanel()">🛡️ 防災・地形</button>
-      <button class="map-layer-btn" id="quickDraftBtn" onclick="recordQuickDraftPin()" style="background:#fff8e1; border-color:#ffb300; color:#e65100; font-weight:bold;">⚡ 仮ピン</button>
-      <button class="map-layer-btn" id="draftListBtn" onclick="openDraftListModal()" style="background:#f3e5f5; border-color:#ce93d8; color:#6a1b9a;">📋 仮ピン整理 (<span id="draftPinCount">0</span>)</button>
-  </div>
+  
 </div>
        <div class="hashtag-bar" id="hashtagBar">
   <span class="hashtag-bar-label">🏷️ タグ絞り込み:</span>
