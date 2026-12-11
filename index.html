@@ -4097,12 +4097,47 @@ async function generateInquiryReport() {
       return true;
     });
 
-    // 現在選択中のカテゴリーフィルターがあれば絞り込む
+    // 現在選択中のフィルター（カテゴリー・フレンドのみ・タグ）に合わせて確実に絞り込む
     const activeCatBtn = document.querySelector('.filter-btn.active, .category-btn.active');
     const activeCatText = activeCatBtn ? activeCatBtn.textContent.trim() : 'すべて';
+    const activeTagBtn = document.querySelector('.tag-chip.active, .tag-btn.active');
+    const activeTagText = activeTagBtn ? activeTagBtn.textContent.trim().split('(')[0].trim() : '';
+
     let filteredSpots = visibleSpots;
-    if (activeCatBtn && activeCatBtn.dataset && activeCatBtn.dataset.category && activeCatBtn.dataset.category !== 'all') {
-      filteredSpots = visibleSpots.filter(s => s.category === activeCatBtn.dataset.category);
+
+    if (activeCatBtn) {
+      const onclickStr = activeCatBtn.getAttribute('onclick') || '';
+      const match = onclickStr.match(/['"]([a-zA-Z0-9_-]+)['"]/);
+      const filterKey = (activeCatBtn.dataset && activeCatBtn.dataset.category)
+        ? activeCatBtn.dataset.category
+        : (match ? match[1] : '');
+
+      if (filterKey === 'friends' || activeCatText.includes('フレンドのみ')) {
+        filteredSpots = filteredSpots.filter(s => s.visibility === 'friends');
+      } else if (filterKey && filterKey !== 'all' && !activeCatText.includes('すべて')) {
+        filteredSpots = filteredSpots.filter(s => s.category === filterKey);
+      } else if (activeCatText.includes('危険箇所')) {
+        filteredSpots = filteredSpots.filter(s => s.category === 'danger');
+      } else if (activeCatText.includes('ローカル')) {
+        filteredSpots = filteredSpots.filter(s => s.category === 'local');
+      } else if (activeCatText.includes('釣り場')) {
+        filteredSpots = filteredSpots.filter(s => s.category === 'fishing');
+      } else if (activeCatText.includes('地域探索')) {
+        filteredSpots = filteredSpots.filter(s => s.category === 'tankyu');
+      } else if (activeCatText.includes('グルメ')) {
+        filteredSpots = filteredSpots.filter(s => s.category === 'gourmet');
+      } else if (activeCatText.includes('休憩所')) {
+        filteredSpots = filteredSpots.filter(s => s.category === 'rest');
+      } else if (activeCatText.includes('自然')) {
+        filteredSpots = filteredSpots.filter(s => s.category === 'nature');
+      }
+    }
+
+    if (activeTagText) {
+      filteredSpots = filteredSpots.filter(s => {
+        const text = `${s.title || ''} ${s.name || ''} ${s.description || ''} ${s.memo || ''}`;
+        return text.includes(activeTagText);
+      });
     }
 
     // カテゴリー名の日本語ラベル変換
