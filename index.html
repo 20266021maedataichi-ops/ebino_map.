@@ -665,12 +665,12 @@
     <h1 style="font-size: 0.98rem; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">🗺️ えびの地域共創＆探究マップ</h1>
   </div>
 
-  <div class="header-compact-right">
-    <button id="weatherBtn" class="weather-header-btn" onclick="toggleWeatherPanel()">🌤️ 天気読込中</button>
-    <button type="button" class="nav-btn" onclick="startGpsTrackRecording()" style="background:#ef6c00; color:#fff; padding:4px 9px; font-size:0.75rem; border-radius:12px;">🧭 記録</button>
-      <button type="button" id="fishingToggleBtn" class="fishing-toggle-btn" onclick="toggleFishingOverlay()">🎣 釣りモード</button>
-      <button type="button" class="nav-btn" onclick="generateInquiryReport()" style="background:#1565c0; color:#fff; padding:4px 9px; font-size:0.75rem; border-radius:12px; border:none; font-weight:bold; cursor:pointer;">📄 レポート</button>
-    <button type="button" class="menu-toggle-btn" onclick="openToolDrawer()">☰ メニュー</button>
+  <div class="header-compact-right" style="display:flex; align-items:center; gap:5px; overflow-x:auto; flex-shrink:0;">
+    <button id="weatherBtn" class="weather-header-btn" onclick="toggleWeatherPanel()" style="white-space:nowrap; flex-shrink:0;">🌤️ 天気読込中</button>
+    <button type="button" class="nav-btn" onclick="startGpsTrackRecording()" style="background:#ef6c00; color:#fff; padding:4px 8px; font-size:0.74rem; border-radius:12px; border:none; white-space:nowrap; flex-shrink:0; cursor:pointer;">🧭 記録</button>
+    <button type="button" id="fishingToggleBtn" class="fishing-toggle-btn" onclick="toggleFishingOverlay()" style="white-space:nowrap; flex-shrink:0;">🎣 釣りモード</button>
+    <button type="button" class="nav-btn" onclick="generateInquiryReport()" style="background:#1565c0; color:#fff; padding:4px 8px; font-size:0.74rem; border-radius:12px; border:none; font-weight:bold; white-space:nowrap; flex-shrink:0; cursor:pointer;">📄 レポート</button>
+    <button type="button" class="menu-toggle-btn" onclick="openToolDrawer()" style="white-space:nowrap; flex-shrink:0;">☰ メニュー</button>
   </div>
 </header>
 <!-- 釣り・禁漁期間 自動判定バナー -->
