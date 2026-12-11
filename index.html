@@ -4175,8 +4175,13 @@ async function generateInquiryReport() {
     const rowsHtml = filteredSpots.length > 0 ? filteredSpots.map((s, idx) => {
       const catName = catLabels[s.category] || s.category || '未分類';
       const title = (s.title || s.name || '名称なし').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const rawDesc = s.description || s.memo || s.comment || s.note || s.detail || s.details || s.content || s.text || '詳細メモなし';
-      const desc = String(rawDesc).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const knownKeys = ['id', 'lat', 'lng', 'title', 'name', 'category', 'visibility', 'author_id', 'author_name', 'created_at', 'updated_at', 'likes', 'tags', 'image_url', 'photo_url'];
+      let rawDesc = s.desc || s.description || s.memo || s.comment || s.note || s.detail || s.body || s.message;
+      if (!rawDesc) {
+        const extraKey = Object.keys(s).find(k => !knownKeys.includes(k) && typeof s[k] === 'string' && s[k].trim() !== '');
+        if (extraKey) rawDesc = s[extraKey];
+      }
+      const desc = String(rawDesc || '詳細メモなし').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const lat = s.lat ? Number(s.lat).toFixed(5) : '-';
       const lng = s.lng ? Number(s.lng).toFixed(5) : '-';
       const date = s.created_at ? new Date(s.created_at).toLocaleDateString('ja-JP') : '-';
