@@ -4350,7 +4350,23 @@ async function generateInquiryReport() {
           <div class="meta-grid">
             <div><strong>対象フィルター：</strong>${activeCatText}</div>
             <div><strong>集計スポット総数：</strong>${filteredSpots.length} 件</div>
-            <div style="grid-column: 1 / -1;"><strong>基準マップ座標：</strong>${centerInfo}</div>
+            <div style="grid-column: 1 / -1;">
+     <strong>調査対象エリア（基準座標）：</strong>
+     <span style="background:#e8f5e9; color:#1b5e20; padding:2px 8px; border-radius:6px; font-weight:bold; margin-right:6px;">
+       ${(() => {
+         if (typeof map === 'undefined' || !map || typeof map.getCenter !== 'function') return 'えびの市全域';
+         const c = map.getCenter();
+         const lat = c.lat, lng = c.lng;
+         if (lat >= 32.00 && lat <= 32.10 && lng >= 130.74 && lng <= 130.94) {
+           if (lng >= 130.865) return '📍 えびの市 飯野・上江エリア';
+           if (lng >= 130.815) return '📍 えびの市 加久藤エリア';
+           return '📍 えびの市 真幸・京町エリア';
+         }
+         return '📍 えびの市周辺・広域エリア';
+       })()}
+     </span>
+     <span style="font-size:11px; color:#64748b;">(${centerInfo})</span>
+   </div>
           </div>
           <div style="border-top:1px dashed #cbd5e1; padding-top:8px; margin-top:4px;">
             <div style="font-size:11.5px; color:#475569; margin-bottom:4px;"><strong>【カテゴリー別内訳】</strong></div>
