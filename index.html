@@ -2583,115 +2583,172 @@ function renderFriendList() {
   }
 
   function renderDashboard() {
-    const container = document.getElementById('dashboardContent');
-    const spots = sharedSpots || [];
-    const areas = sharedAreas || [];
-    const totalSpots = spots.length;
+  const container = document.getElementById('dashboardContent');
+  const spots = sharedSpots || [];
+  const areas = sharedAreas || [];
+  const totalSpots = spots.length;
 
-    // 1. 総リアクション・コメント数 & エリア合計面積
-    let totalEngagement = 0;
-    spots.forEach(s => {
-      const r = s.reactions || {};
-      const rSum = Number(r.like || 0) + Number(r.check || 0) + Number(r.idea || 0) + Number(r.heart || 0);
-      const cSum = Array.isArray(s.comments) ? s.comments.length : 0;
-      totalEngagement += rSum + cSum;
-    });
-    const totalAreaHa = (areas.reduce((acc, a) => acc + Number(a.area_sqm || 0), 0) / 10000).toFixed(2);
+  // 1. 総リアクション・コメント数 & エリア合計面積
+  let totalEngagement = 0;
+  spots.forEach(s => {
+    const r = s.reactions || {};
+    const rSum = Number(r.like || 0) + Number(r.check || 0) + Number(r.idea || 0) + Number(r.heart || 0);
+    const cSum = Array.isArray(s.comments) ? s.comments.length : 0;
+    totalEngagement += rSum + cSum;
+  });
+  const totalAreaHa = (areas.reduce((acc, a) => acc + Number(a.area_sqm || 0), 0) / 10000).toFixed(2);
 
-    // 2. カテゴリー別集計
-    const catKeys = ['danger', 'local', 'fishing', 'tankyu'];
-    const catCounts = { danger: 0, local: 0, fishing: 0, tankyu: 0 };
-    spots.forEach(s => {
-      if (catCounts[s.category] !== undefined) catCounts[s.category]++;
-      else catCounts.local++;
-    });
+  // 2. 全7カテゴリー別集計 & ドーナツチャート生成
+  const catKeys = Object.keys(catMeta);
+  const catCounts = {};
+  catKeys.forEach(k => { catCounts[k] = 0; });
+  spots.forEach(s => {
+    if (catCounts[s.category] !== undefined) catCounts[s.category]++;
+    else catCounts.local = (catCounts.local || 0) + 1;
+  });
 
-    const catBarsHtml = catKeys.map(key => {
-      const meta = catMeta[key];
-      const cnt = catCounts[key];
-      const pct = totalSpots > 0 ? Math.round((cnt / totalSpots) * 100) : 0;
-      return `
-        <div class="dash-bar-row">
-          <div class="dash-bar-meta"><span><strong>${meta.label}</strong></span><span>${cnt}件 (${pct}%)</span></div>
-          <div class="dash-bar-track"><div class="dash-bar-fill" style="width:${pct}%; background:${meta.color};"></div></div>
-        </div>`;
-    }).join('');
+  // ドーナツチャート用 conic-gradient 計算
+  let currentDeg = 0;
+  const gradientStops = [];
+  catKeys.forEach(key => {
+    const cnt = catCounts[key] || 0;
+    if (cnt > 0 && totalSpots > 0) {
+      const deg = (cnt / totalSpots) * 360;
+      const color = catMeta[key].color;
+      gradientStops.push(`${color} ${currentDeg.toFixed(1)}deg ${(currentDeg + deg).toFixed(1)}deg`);
+      currentDeg += deg;
+    }
+  });
+  const donutBg = gradientStops.length > 0
+    ? `conic-gradient(${gradientStops.join(', ')})`
+    : '#e2e8f0';
 
-    // 3. 地区別集計
-    const distCounts = { '① 飯野エリア': 0, '② 加久藤エリア': 0, '③ 真幸エリア': 0 };
-    spots.forEach(s => {
-      const dName = getNearestDistrictName(Number(s.lat), Number(s.lng));
-      distCounts[dName]++;
-    });
-    const distColors = { '① 飯野エリア': '#2e7d32', '② 加久藤エリア': '#0288d1', '③ 真幸エリア': '#ef6c00' };
-    const distBarsHtml = Object.keys(distCounts).map(dName => {
-      const cnt = distCounts[dName];
-      const pct = totalSpots > 0 ? Math.round((cnt / totalSpots) * 100) : 0;
-      return `
-        <div class="dash-bar-row">
-          <div class="dash-bar-meta"><span><strong>${dName}</strong></span><span>${cnt}件 (${pct}%)</span></div>
-          <div class="dash-bar-track"><div class="dash-bar-fill" style="width:${pct}%; background:${distColors[dName]};"></div></div>
-        </div>`;
-    }).join('');
-
-    // 4. ハッシュタグ集計
-    const tagCounts = {};
-    spots.forEach(s => {
-      if (typeof extractHashtags === 'function') {
-        extractHashtags(`${s.title || ''} ${s.desc || ''}`).forEach(t => {
-          tagCounts[t] = (tagCounts[t] || 0) + 1;
-        });
-      }
-    });
-    const topTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
-    const tagsHtml = topTags.length > 0
-      ? topTags.map(([tag, cnt]) => `<button type="button" class="dash-tag-badge" onclick="closeDashboardModal(); filterByHashtag('${escapeHtml(tag)}')">${escapeHtml(tag)} (${cnt})</button>`).join('')
-      : '<span style="font-size:0.78rem; color:#777;">まだハッシュタグ付きの投稿がありません。</span>';
-
-    // 5. 注目スポット TOP5（リアクション＋コメント数順）
-    const rankedSpots = [...spots].map(s => {
-      const r = s.reactions || {};
-      const score = Number(r.like || 0) + Number(r.check || 0) + Number(r.idea || 0) + Number(r.heart || 0) + (Array.isArray(s.comments) ? s.comments.length : 0);
-      return { ...s, score };
-    }).sort((a, b) => b.score - a.score).slice(0, 5);
-
-    const rankHtml = rankedSpots.length > 0
-      ? rankedSpots.map((s, idx) => {
-          const meta = catMeta[s.category] || catMeta.local;
-          return `
-            <div class="dash-rank-item" onclick="closeDashboardModal(); warpToPin(${s.id})">
-              <div style="display:flex; align-items:center; overflow:hidden;">
-                <span class="dash-rank-badge" style="background:${idx === 0 ? '#ef6c00' : '#2e7d32'};">${idx + 1}</span>
-                <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><strong>${escapeHtml(s.title)}</strong> <span style="font-size:0.7rem; color:#666;">(${meta.label})</span></span>
-              </div>
-              <span style="font-size:0.75rem; font-weight:bold; color:#1565c0; flex-shrink:0; margin-left:6px;">反応 ${s.score}件</span>
-            </div>`;
-        }).join('')
-      : '<span style="font-size:0.78rem; color:#777;">投稿データがありません。</span>';
-
-    container.innerHTML = `
-      <div class="dash-kpi-grid">
-        <div class="dash-kpi-card"><div class="dash-kpi-num">${totalSpots}<span style="font-size:0.8rem;">件</span></div><div class="dash-kpi-label">📍 総スポット数</div></div>
-        <div class="dash-kpi-card"><div class="dash-kpi-num">${areas.length}<span style="font-size:0.8rem;">区域</span></div><div class="dash-kpi-label">📐 調査エリア (${totalAreaHa}ha)</div></div>
-        <div class="dash-kpi-card"><div class="dash-kpi-num">${totalEngagement}<span style="font-size:0.8rem;">回</span></div><div class="dash-kpi-label">💬 共感・追記総数</div></div>
-      </div>
-      <div class="dash-section">
-        <div class="dash-section-title">📂 カテゴリー別の発見割合</div>
-        ${catBarsHtml}
-      </div>
-      <div class="dash-section">
-        <div class="dash-section-title">🗺️ エリア別（飯野・加久藤・真幸）の分布</div>
-        ${distBarsHtml}
-      </div>
-      <div class="dash-section">
-        <div class="dash-section-title">🏷️ よく使われているハッシュタグ（タップで絞り込み）</div>
-        <div class="dash-tag-cloud">${tagsHtml}</div>
-      </div>
-      <div class="dash-section" style="margin-bottom:0;">
-        <div class="dash-section-title">🏆 注目スポット TOP5（タップで場所へ移動）</div>
-        ${rankHtml}
+  const catBarsHtml = catKeys.map(key => {
+    const meta = catMeta[key];
+    const cnt = catCounts[key] || 0;
+    const pct = totalSpots > 0 ? Math.round((cnt / totalSpots) * 100) : 0;
+    return `
+      <div class="dash-bar-row" style="cursor:pointer;" title="タップして地図をこのカテゴリーで絞り込み" onclick="closeDashboardModal(); if(typeof filterMarkers==='function') filterMarkers('${key}');">
+        <div class="dash-bar-meta"><span><strong>${meta.label}</strong></span><span><strong>${cnt}</strong>件 (${pct}%)</span></div>
+        <div class="dash-bar-track"><div class="dash-bar-fill" style="width:${pct}%; background:${meta.color};"></div></div>
       </div>`;
-  }
+  }).join('');
+
+  // 3. 地区別集計（えびの市内3地区＋市外判定）
+  const distCounts = { '① 飯野エリア': 0, '② 加久藤エリア': 0, '③ 真幸エリア': 0, '④ えびの市外・広域': 0 };
+  spots.forEach(s => {
+    const lat = Number(s.lat), lng = Number(s.lng);
+    if (lat >= 31.98 && lat <= 32.12 && lng >= 130.72 && lng <= 130.96) {
+      const dName = getNearestDistrictName(lat, lng);
+      distCounts[dName] = (distCounts[dName] || 0) + 1;
+    } else {
+      distCounts['④ えびの市外・広域']++;
+    }
+  });
+  const distColors = {
+    '① 飯野エリア': '#2e7d32',
+    '② 加久藤エリア': '#0288d1',
+    '③ 真幸エリア': '#ef6c00',
+    '④ えびの市外・広域': '#78909c'
+  };
+  const distBarsHtml = Object.keys(distCounts).map(dName => {
+    const cnt = distCounts[dName];
+    const pct = totalSpots > 0 ? Math.round((cnt / totalSpots) * 100) : 0;
+    return `
+      <div class="dash-bar-row">
+        <div class="dash-bar-meta"><span><strong>${dName}</strong></span><span><strong>${cnt}</strong>件 (${pct}%)</span></div>
+        <div class="dash-bar-track"><div class="dash-bar-fill" style="width:${pct}%; background:${distColors[dName]};"></div></div>
+      </div>`;
+  }).join('');
+
+  // 4. ハッシュタグ集計
+  const tagCounts = {};
+  spots.forEach(s => {
+    if (typeof extractHashtags === 'function') {
+      extractHashtags(`${s.title || ''} ${s.desc || ''}`).forEach(t => {
+        tagCounts[t] = (tagCounts[t] || 0) + 1;
+      });
+    }
+  });
+  const topTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const tagsHtml = topTags.length > 0
+    ? topTags.map(([tag, cnt]) => `<button type="button" class="dash-tag-badge" onclick="closeDashboardModal(); filterByHashtag('${escapeHtml(tag)}')">${escapeHtml(tag)} (${cnt})</button>`).join('')
+    : '<span style="font-size:0.78rem; color:#777;">まだハッシュタグ付きの投稿がありません。</span>';
+
+  // 5. 注目スポット TOP5（リアクション＋コメント順）
+  const rankedSpots = [...spots].map(s => {
+    const r = s.reactions || {};
+    const score = Number(r.like || 0) + Number(r.check || 0) + Number(r.idea || 0) + Number(r.heart || 0) + (Array.isArray(s.comments) ? s.comments.length : 0);
+    return { ...s, score };
+  }).sort((a, b) => b.score - a.score).slice(0, 5);
+
+  const rankHtml = rankedSpots.length > 0
+    ? rankedSpots.map((s, idx) => {
+        const meta = catMeta[s.category] || catMeta.local;
+        return `
+          <div class="dash-rank-item" onclick="closeDashboardModal(); warpToPin(${s.id})">
+            <div style="display:flex; align-items:center; overflow:hidden;">
+              <span class="dash-rank-badge" style="background:${idx === 0 ? '#ef6c00' : '#2e7d32'};">${idx + 1}</span>
+              <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><strong>${escapeHtml(s.title)}</strong> <span style="font-size:0.7rem; color:#666;">(${meta.label})</span></span>
+            </div>
+            <span style="font-size:0.75rem; font-weight:bold; color:#1565c0; flex-shrink:0; margin-left:6px;">反応 ${s.score}件</span>
+          </div>`;
+      }).join('')
+    : '<span style="font-size:0.78rem; color:#777;">投稿データがありません。</span>';
+
+  // 6. 自動インサイト（防災・地域資源バランス分析）
+  const dangerPct = totalSpots > 0 ? Math.round(((catCounts.danger || 0) / totalSpots) * 100) : 0;
+  const resourceCnt = (catCounts.local || 0) + (catCounts.gourmet || 0) + (catCounts.nature || 0) + (catCounts.fishing || 0);
+  const resourcePct = totalSpots > 0 ? Math.round((resourceCnt / totalSpots) * 100) : 0;
+
+  container.innerHTML = `
+    <div class="dash-kpi-grid">
+      <div class="dash-kpi-card"><div class="dash-kpi-num">${totalSpots}<span style="font-size:0.8rem;">件</span></div><div class="dash-kpi-label">📍 総スポット数</div></div>
+      <div class="dash-kpi-card"><div class="dash-kpi-num">${areas.length}<span style="font-size:0.8rem;">区域</span></div><div class="dash-kpi-label">📐 調査エリア (${totalAreaHa}ha)</div></div>
+      <div class="dash-kpi-card"><div class="dash-kpi-num">${totalEngagement}<span style="font-size:0.8rem;">回</span></div><div class="dash-kpi-label">💬 共感・追記総数</div></div>
+    </div>
+
+    <div style="background:#f1f8e9; border:1px solid #c5e1a5; border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:0.78rem; color:#1b5e20; line-height:1.55;">
+      <strong>💡 探究データ自動サマリー：</strong><br>
+      全体の <strong>${dangerPct}%</strong> が「⚠️ 危険箇所・防災課題」、<strong>${resourcePct}%</strong> が「🏪 地域資源・自然・グルメ」として記録されています。
+    </div>
+
+    <div class="dash-section">
+      <div class="dash-section-title">📂 カテゴリー別の発見割合（タップで地図絞り込み）</div>
+      <div style="display:flex; align-items:center; gap:14px; margin:10px 0 12px; padding:8px; background:#f8fafc; border-radius:10px;">
+        <div style="width:86px; height:86px; border-radius:50%; background:${donutBg}; flex-shrink:0; position:relative; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 6px rgba(0,0,0,0.08);">
+          <div style="width:52px; height:52px; border-radius:50%; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:0.65rem; color:#475569; line-height:1.2;">
+            <span>全データ</span>
+            <strong style="font-size:0.9rem; color:#1e293b;">${totalSpots}件</strong>
+          </div>
+        </div>
+        <div style="font-size:0.74rem; color:#475569; line-height:1.5;">
+          全7カテゴリーの構成比をリアルタイムに可視化しています。下のバーをタップすると該当ピンのみを地図に表示します。
+        </div>
+      </div>
+      ${catBarsHtml}
+    </div>
+
+    <div class="dash-section">
+      <div class="dash-section-title">🗺️ エリア別（飯野・加久藤・真幸）の分布</div>
+      ${distBarsHtml}
+    </div>
+
+    <div class="dash-section">
+      <div class="dash-section-title">🏷️ よく使われているハッシュタグ（タップで絞り込み）</div>
+      <div class="dash-tag-cloud">${tagsHtml}</div>
+    </div>
+
+    <div class="dash-section">
+      <div class="dash-section-title">🏆 注目スポット TOP5（タップで場所へ移動）</div>
+      ${rankHtml}
+    </div>
+
+    <button type="button" onclick="closeDashboardModal(); if(typeof generatePrintReport==='function') generatePrintReport();" style="width:100%; padding:11px; background:#1565c0; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.86rem; cursor:pointer; margin-top:4px; box-shadow:0 2px 6px rgba(21,101,192,0.25);">
+      📄 この分析データでA4調査レポートを出力する
+    </button>
+  `;
+}
     // --- 避難所シミュレーション＆危険度チェック（パターンA） ---
 const EBINO_SHELTERS = [
     { id: 'sh1', name: '飯野小学校（体育館・校舎）', area: '飯野地区', lat: 32.047250, lng: 130.865778, note: '洪水・地震対応 指定避難所' },
