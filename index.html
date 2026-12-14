@@ -819,10 +819,14 @@
           <span>❓ 使い方ガイド</span>
           <span class="drawer-item-sub">操作方法チュートリアル</span>
         </button>
-        <button type="button" id="adminBtn" class="drawer-item-btn" onclick="closeToolDrawer(); toggleAdminMode();" style="grid-column: span 2;">
-          <span>🔑 管理者モード</span>
-          <span class="drawer-item-sub">投稿ピン・エリアの削除管理</span>
-        </button>
+        <button type="button" class="drawer-item-btn" onclick="closeToolDrawer(); openShareModal();">
+        <span>📲 QR・URL共有</span>
+        <span class="drawer-item-sub">地域・仲間・観光客へ共有</span>
+      </button>
+      <button type="button" id="adminBtn" class="drawer-item-btn" onclick="closeToolDrawer(); toggleAdminMode();">
+        <span>🔑 管理者モード</span>
+        <span class="drawer-item-sub">投稿ピン・エリアの削除管理</span>
+      </button>
       </div>
     </div>
   </div>
@@ -2581,6 +2585,113 @@ function renderFriendList() {
     if (lng >= 130.791) return '② 加久藤エリア';
     return '③ 真幸エリア';
   }
+    // --- QRコード＆ワンタップURL共有機能 ---
+function openShareModal() {
+  const chk = document.getElementById('shareIncludeCenter');
+  if (chk) chk.checked = false;
+  updateShareQr();
+  document.getElementById('shareModal').style.display = 'flex';
+}
+
+function closeShareModal() {
+  document.getElementById('shareModal').style.display = 'none';
+}
+
+function getShareTargetUrl() {
+  const baseUrl = window.location.origin + window.location.pathname;
+  const includeCenter = document.getElementById('shareIncludeCenter')?.checked;
+  if (includeCenter && typeof map !== 'undefined' && map && typeof map.getCenter === 'function') {
+    const c = map.getCenter();
+    const z = map.getZoom();
+    return `${baseUrl}?lat=${c.lat.toFixed(5)}&lng=${c.lng.toFixed(5)}&z=${z}`;
+  }
+  return baseUrl;
+}
+
+function updateShareQr() {
+  const url = getShareTargetUrl();
+  const input = document.getElementById('shareUrlInput');
+  const img = document.getElementById('shareQrImg');
+  const label = document.getElementById('shareTargetLabel');
+  const includeCenter = document.getElementById('shareIncludeCenter')?.checked;
+
+  if (input) input.value = url;
+  if (img) {
+    img.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=6&data=${encodeURIComponent(url)}`;
+  }
+  if (label) {
+    label.textContent = includeCenter
+      ? '🎯 現在の表示エリア・ズーム位置を指定して共有'
+      : '📍 えびの地域共創＆探究マップ（全体ビュー）';
+  }
+}
+
+function copyShareUrl() {
+  const url = getShareTargetUrl();
+  const btn = document.getElementById('copyShareUrlBtn');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(() => {
+      if (btn) {
+        btn.textContent = '✅ コピー完了！';
+        setTimeout(() => { btn.textContent = '🔗 URLをコピー'; }, 2000);
+      }
+    });
+  } else {
+    const input = document.getElementById('shareUrlInput');
+    if (input) {
+      input.select();
+      document.execCommand('copy');
+      if (btn) {
+        btn.textContent = '✅ コピー完了！';
+        setTimeout(() => { btn.textContent = '🔗 URLをコピー'; }, 2000);
+      }
+    }
+  }
+}
+
+function nativeShareUrl() {
+  const url = getShareTargetUrl();
+  if (navigator.share) {
+    navigator.share({
+      title: 'えびの地域共創＆探究マップ',
+      text: 'えびの市の地域資源・防災・フィールドワーク調査マップです。',
+      url: url
+    }).catch(() => {});
+  } else {
+    copyShareUrl();
+    alert('URLをクリップボードにコピーしました！LINEやメールに貼り付けて共有できます。');
+  }
+}
+
+async function downloadShareQr() {
+  const url = getShareTargetUrl();
+  const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=10&data=${encodeURIComponent(url)}`;
+  try {
+    const res = await fetch(qrApiUrl);
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ebino_tankyu_map_qr.png';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  } catch (e) {
+    window.open(qrApiUrl, '_blank');
+  }
+}
+
+// URLパラメータ（?lat=...&lng=...&z=...）付きで開かれた際の自動ジャンプ
+window.addEventListener('load', () => {
+  const params = new URLSearchParams(window.location.search);
+  const lat = parseFloat(params.get('lat'));
+  const lng = parseFloat(params.get('lng'));
+  const z = parseInt(params.get('z'), 10);
+  if (!isNaN(lat) && !isNaN(lng) && typeof map !== 'undefined' && map) {
+    setTimeout(() => {
+      map.setView([lat, lng], !isNaN(z) ? z : 16);
+    }, 600);
+  }
+});
 
   function renderDashboard() {
   const container = document.getElementById('dashboardContent');
@@ -3863,6 +3974,46 @@ setTimeout(() => {
     <div class="modal-actions" style="margin-top:10px;">
       <button class="btn-submit" style="width:100%;" onclick="closeDashboardModal()">マップに戻る</button>
     </div>
+  </div>
+</div>
+    <div class="modal-overlay" id="shareModal" onclick="if(event.target===this) closeShareModal()">
+  <div class="modal" style="text-align:center;">
+    <div class="dash-header" style="text-align:left;">
+      <h2>📲 アプリ・調査地点を共有</h2>
+      <button class="nav-close-btn" onclick="closeShareModal()" title="閉じる">×</button>
+    </div>
+    <p style="font-size:0.78rem; color:#555; text-align:left; margin-bottom:10px; line-height:1.5;">
+      スマホのカメラでQRコードを読み取るだけで、地域住民・観光客・仲間など誰でもすぐにこのマップを開けます。
+    </p>
+
+    <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:14px; margin-bottom:10px;">
+      <img id="shareQrImg" src="" alt="QRコード" style="width:190px; height:190px; border-radius:8px; background:#fff; padding:6px; border:1px solid #e2e8f0; display:inline-block;" />
+      <div id="shareTargetLabel" style="font-size:0.74rem; color:#1b5e20; font-weight:bold; margin-top:6px;">
+        📍 えびの地域共創＆探究マップ（全体ビュー）
+      </div>
+    </div>
+
+    <label style="display:flex; align-items:center; justify-content:center; gap:6px; font-size:0.8rem; color:#334155; margin-bottom:10px; cursor:pointer; background:#f1f8e9; padding:7px 10px; border-radius:8px; border:1px solid #c5e1a5;">
+      <input type="checkbox" id="shareIncludeCenter" onchange="updateShareQr()" />
+      <span>現在の表示位置・ズーム（座標）をURLに含める</span>
+    </label>
+
+    <input type="text" id="shareUrlInput" readonly onclick="this.select()" style="width:100%; box-sizing:border-box; padding:8px; font-size:0.75rem; color:#475569; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:10px;" />
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+      <button type="button" id="copyShareUrlBtn" onclick="copyShareUrl()" style="padding:10px; background:#2e7d32; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.82rem; cursor:pointer;">
+        🔗 URLをコピー
+      </button>
+      <button type="button" onclick="nativeShareUrl()" style="padding:10px; background:#0288d1; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.82rem; cursor:pointer;">
+        📤 LINE・端末共有
+      </button>
+    </div>
+
+    <button type="button" onclick="downloadShareQr()" style="width:100%; padding:9px; background:#fff; color:#1e293b; border:1px solid #94a3b8; border-radius:8px; font-weight:bold; font-size:0.8rem; cursor:pointer; margin-bottom:8px;">
+      🖼️ QRコード画像を保存（スライド・チラシ用）
+    </button>
+
+    <button type="button" class="btn-cancel" style="width:100%; padding:9px;" onclick="closeShareModal()">閉じる</button>
   </div>
 </div>
 <div class="modal-overlay" id="evacModal" onclick="if(event.target===this) closeEvacModal()">
